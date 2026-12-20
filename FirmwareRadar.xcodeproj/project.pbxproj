@@ -1,0 +1,565 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 56;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		070000000000000000000001 /* AppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 050000000000000000000001 /* AppModel.swift */; };
+		070000000000000000000002 /* FirmwareRadarApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 050000000000000000000002 /* FirmwareRadarApp.swift */; };
+		070000000000000000000003 /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = 050000000000000000000003 /* Models.swift */; };
+		070000000000000000000004 /* DownloadManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 050000000000000000000004 /* DownloadManager.swift */; };
+		070000000000000000000005 /* IPSWClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 050000000000000000000005 /* IPSWClient.swift */; };
+		070000000000000000000006 /* MonitoringServices.swift in Sources */ = {isa = PBXBuildFile; fileRef = 050000000000000000000006 /* MonitoringServices.swift */; };
+		070000000000000000000007 /* Utilities.swift in Sources */ = {isa = PBXBuildFile; fileRef = 050000000000000000000007 /* Utilities.swift */; };
+		070000000000000000000008 /* Components.swift in Sources */ = {isa = PBXBuildFile; fileRef = 050000000000000000000008 /* Components.swift */; };
+		070000000000000000000009 /* CompareView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 050000000000000000000009 /* CompareView.swift */; };
+		07000000000000000000000A /* DashboardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 05000000000000000000000A /* DashboardView.swift */; };
+		07000000000000000000000B /* DeviceViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 05000000000000000000000B /* DeviceViews.swift */; };
+		07000000000000000000000C /* DownloadsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 05000000000000000000000C /* DownloadsView.swift */; };
+		07000000000000000000000D /* MonitorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 05000000000000000000000D /* MonitorView.swift */; };
+		07000000000000000000000E /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 05000000000000000000000E /* RootView.swift */; };
+		07000000000000000000000F /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 05000000000000000000000F /* Assets.xcassets */; };
+		070000000000000000000010 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 050000000000000000000011 /* PrivacyInfo.xcprivacy */; };
+		080000000000000000000001 /* ModelsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 060000000000000000000001 /* ModelsTests.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		030000000000000000000009 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 010000000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 020000000000000000000001;
+			remoteInfo = FirmwareRadar;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		020000000000000000000002 /* FirmwareRadar.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = FirmwareRadar.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		030000000000000000000002 /* FirmwareRadarTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = FirmwareRadarTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		050000000000000000000001 /* AppModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppModel.swift; sourceTree = "<group>"; };
+		050000000000000000000002 /* FirmwareRadarApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FirmwareRadarApp.swift; sourceTree = "<group>"; };
+		050000000000000000000003 /* Models.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models.swift; sourceTree = "<group>"; };
+		050000000000000000000004 /* DownloadManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DownloadManager.swift; sourceTree = "<group>"; };
+		050000000000000000000005 /* IPSWClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IPSWClient.swift; sourceTree = "<group>"; };
+		050000000000000000000006 /* MonitoringServices.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MonitoringServices.swift; sourceTree = "<group>"; };
+		050000000000000000000007 /* Utilities.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Utilities.swift; sourceTree = "<group>"; };
+		050000000000000000000008 /* Components.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Components.swift; sourceTree = "<group>"; };
+		050000000000000000000009 /* CompareView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CompareView.swift; sourceTree = "<group>"; };
+		05000000000000000000000A /* DashboardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DashboardView.swift; sourceTree = "<group>"; };
+		05000000000000000000000B /* DeviceViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeviceViews.swift; sourceTree = "<group>"; };
+		05000000000000000000000C /* DownloadsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DownloadsView.swift; sourceTree = "<group>"; };
+		05000000000000000000000D /* MonitorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MonitorView.swift; sourceTree = "<group>"; };
+		05000000000000000000000E /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
+		05000000000000000000000F /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcassets; path = Assets.xcassets; sourceTree = "<group>"; };
+		050000000000000000000010 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		050000000000000000000011 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		060000000000000000000001 /* ModelsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ModelsTests.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		020000000000000000000004 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		030000000000000000000004 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		010000000000000000000002 = {
+			isa = PBXGroup;
+			children = (
+				010000000000000000000004 /* FirmwareRadar */,
+				010000000000000000000005 /* FirmwareRadarTests */,
+				010000000000000000000003 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		010000000000000000000003 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				020000000000000000000002 /* FirmwareRadar.app */,
+				030000000000000000000002 /* FirmwareRadarTests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		010000000000000000000004 /* FirmwareRadar */ = {
+			isa = PBXGroup;
+			children = (
+				040000000000000000000001 /* App */,
+				040000000000000000000002 /* Models */,
+				040000000000000000000003 /* Services */,
+				040000000000000000000004 /* Views */,
+				040000000000000000000005 /* Resources */,
+			);
+			path = FirmwareRadar;
+			sourceTree = "<group>";
+		};
+		010000000000000000000005 /* FirmwareRadarTests */ = {
+			isa = PBXGroup;
+			children = (
+				060000000000000000000001 /* ModelsTests.swift */,
+			);
+			path = FirmwareRadarTests;
+			sourceTree = "<group>";
+		};
+		040000000000000000000001 /* App */ = {
+			isa = PBXGroup;
+			children = (
+				050000000000000000000001 /* AppModel.swift */,
+				050000000000000000000002 /* FirmwareRadarApp.swift */,
+			);
+			path = App;
+			sourceTree = "<group>";
+		};
+		040000000000000000000002 /* Models */ = {
+			isa = PBXGroup;
+			children = (
+				050000000000000000000003 /* Models.swift */,
+			);
+			path = Models;
+			sourceTree = "<group>";
+		};
+		040000000000000000000003 /* Services */ = {
+			isa = PBXGroup;
+			children = (
+				050000000000000000000004 /* DownloadManager.swift */,
+				050000000000000000000005 /* IPSWClient.swift */,
+				050000000000000000000006 /* MonitoringServices.swift */,
+				050000000000000000000007 /* Utilities.swift */,
+			);
+			path = Services;
+			sourceTree = "<group>";
+		};
+		040000000000000000000004 /* Views */ = {
+			isa = PBXGroup;
+			children = (
+				050000000000000000000008 /* Components.swift */,
+				050000000000000000000009 /* CompareView.swift */,
+				05000000000000000000000A /* DashboardView.swift */,
+				05000000000000000000000B /* DeviceViews.swift */,
+				05000000000000000000000C /* DownloadsView.swift */,
+				05000000000000000000000D /* MonitorView.swift */,
+				05000000000000000000000E /* RootView.swift */,
+			);
+			path = Views;
+			sourceTree = "<group>";
+		};
+		040000000000000000000005 /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				05000000000000000000000F /* Assets.xcassets */,
+				050000000000000000000010 /* Info.plist */,
+				050000000000000000000011 /* PrivacyInfo.xcprivacy */,
+			);
+			path = Resources;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		020000000000000000000001 /* FirmwareRadar */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 020000000000000000000006 /* Build configuration list for PBXNativeTarget "FirmwareRadar" */;
+			buildPhases = (
+				020000000000000000000003 /* Sources */,
+				020000000000000000000004 /* Frameworks */,
+				020000000000000000000005 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = FirmwareRadar;
+			productName = FirmwareRadar;
+			productReference = 020000000000000000000002 /* FirmwareRadar.app */;
+			productType = "com.apple.product-type.application";
+		};
+		030000000000000000000001 /* FirmwareRadarTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 030000000000000000000006 /* Build configuration list for PBXNativeTarget "FirmwareRadarTests" */;
+			buildPhases = (
+				030000000000000000000003 /* Sources */,
+				030000000000000000000004 /* Frameworks */,
+				030000000000000000000005 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				03000000000000000000000A /* PBXTargetDependency */,
+			);
+			name = FirmwareRadarTests;
+			productName = FirmwareRadarTests;
+			productReference = 030000000000000000000002 /* FirmwareRadarTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		010000000000000000000001 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 1600;
+				LastUpgradeCheck = 1600;
+				TargetAttributes = {
+					020000000000000000000001 = {
+						CreatedOnToolsVersion = 16.0;
+					};
+					030000000000000000000001 = {
+						CreatedOnToolsVersion = 16.0;
+						TestTargetID = 020000000000000000000001;
+					};
+				};
+			};
+			buildConfigurationList = 010000000000000000000006 /* Build configuration list for PBXProject "FirmwareRadar" */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = 010000000000000000000002;
+			productRefGroup = 010000000000000000000003 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				020000000000000000000001 /* FirmwareRadar */,
+				030000000000000000000001 /* FirmwareRadarTests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		020000000000000000000005 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				07000000000000000000000F /* Assets.xcassets in Resources */,
+				070000000000000000000010 /* PrivacyInfo.xcprivacy in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		030000000000000000000005 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		020000000000000000000003 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				070000000000000000000002 /* FirmwareRadarApp.swift in Sources */,
+				070000000000000000000001 /* AppModel.swift in Sources */,
+				070000000000000000000003 /* Models.swift in Sources */,
+				070000000000000000000004 /* DownloadManager.swift in Sources */,
+				070000000000000000000005 /* IPSWClient.swift in Sources */,
+				070000000000000000000006 /* MonitoringServices.swift in Sources */,
+				070000000000000000000007 /* Utilities.swift in Sources */,
+				070000000000000000000008 /* Components.swift in Sources */,
+				070000000000000000000009 /* CompareView.swift in Sources */,
+				07000000000000000000000A /* DashboardView.swift in Sources */,
+				07000000000000000000000B /* DeviceViews.swift in Sources */,
+				07000000000000000000000C /* DownloadsView.swift in Sources */,
+				07000000000000000000000D /* MonitorView.swift in Sources */,
+				07000000000000000000000E /* RootView.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		030000000000000000000003 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				080000000000000000000001 /* ModelsTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		03000000000000000000000A /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 020000000000000000000001 /* FirmwareRadar */;
+			targetProxy = 030000000000000000000009 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		010000000000000000000007 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_STYLE = Automatic;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				DEVELOPMENT_TEAM = "";
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"DEBUG=1",
+					"$(inherited)",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_STRICT_CONCURRENCY = minimal;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		010000000000000000000008 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_STYLE = Automatic;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				DEVELOPMENT_TEAM = "";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_STRICT_CONCURRENCY = minimal;
+				SWIFT_VERSION = 5.0;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		020000000000000000000007 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = FirmwareRadar/Resources/Info.plist;
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.firmwareRadar.ios;
+				PRODUCT_NAME = FirmwareRadar;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_STRICT_CONCURRENCY = minimal;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		020000000000000000000008 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = FirmwareRadar/Resources/Info.plist;
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.firmwareRadar.ios;
+				PRODUCT_NAME = FirmwareRadar;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_STRICT_CONCURRENCY = minimal;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		030000000000000000000007 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_EMBED_SWIFT_STANDARD_LIBRARIES = YES;
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.firmwareRadar.ios.tests;
+				PRODUCT_NAME = FirmwareRadarTests;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_STRICT_CONCURRENCY = minimal;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/FirmwareRadar.app/FirmwareRadar";
+			};
+			name = Debug;
+		};
+		030000000000000000000008 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_EMBED_SWIFT_STANDARD_LIBRARIES = YES;
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.firmwareRadar.ios.tests;
+				PRODUCT_NAME = FirmwareRadarTests;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_STRICT_CONCURRENCY = minimal;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/FirmwareRadar.app/FirmwareRadar";
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		010000000000000000000006 /* Build configuration list for PBXProject "FirmwareRadar" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				010000000000000000000007 /* Debug */,
+				010000000000000000000008 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		020000000000000000000006 /* Build configuration list for PBXNativeTarget "FirmwareRadar" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				020000000000000000000007 /* Debug */,
+				020000000000000000000008 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		030000000000000000000006 /* Build configuration list for PBXNativeTarget "FirmwareRadarTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				030000000000000000000007 /* Debug */,
+				030000000000000000000008 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 010000000000000000000001 /* Project object */;
+}

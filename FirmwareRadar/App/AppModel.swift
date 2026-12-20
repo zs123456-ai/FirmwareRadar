@@ -1,0 +1,329 @@
+import BackgroundTasks
+import SwiftUI
+import UIKit
+
+@MainActor
+final class AppModel: ObservableObject {
+    @Published private(set) var devices: [Device] = []
+    @Published private(set) var details: [String: Device] = [:]
+    @Published private(set) var detailDates: [String: Date] = [:]
+    @Published private(set) var loadingDetails: Set<String> = []
+    @Published private(set) var watched: [WatchedDevice] = []
+    @Published private(set) var events: [SigningEvent] = []
+    @Published private(set) var comparison: [ComparedFirmware] = []
+    @Published private(set) var isLoadingCatalog = false
+    @Published private(set) var isMonitoring = false
+    @Published private(set) var lastUpdated: Date?
+    @Published private(set) var isOffline = false
+    @Published var errorMessage: String?
+    @Published var infoMessage: String?
+
+    @Published var monitoringEnabled: Bool {
+        didSet {
+            defaults.set(monitoringEnabled, forKey: DefaultsKey.monitoringEnabled)
+            updateBackgroundSchedule()
+        }
+    }
+
+    @Published var monitorOTA: Bool {
+        didSet { defaults.set(monitorOTA, forKey: DefaultsKey.monitorOTA) }
+    }
+
+    @Published var refreshInterval: TimeInterval {
+        didSet {
+            defaults.set(refreshInterval, forKey: DefaultsKey.refreshInterval)
+            updateBackgroundSchedule()
+        }
+    }
+
+    let client: IPSWClient
+    private let cache: FirmwareCache
+    private let defaults: UserDefaults
+    private var didBootstrap = false
+    private var lastAutomaticCheck: Date?
+
+    init(client: IPSWClient = IPSWClient(), cache: FirmwareCache = FirmwareCache(), defaults: UserDefaults = .standard) {
+        self.client = client
+        self.cache = cache
+        self.defaults = defaults
+        monitoringEnabled = defaults.object(forKey: DefaultsKey.monitoringEnabled) as? Bool ?? true
+        monitorOTA = defaults.object(forKey: DefaultsKey.monitorOTA) as? Bool ?? false
+        let storedInterval = defaults.double(forKey: DefaultsKey.refreshInterval)
+        refreshInterval = storedInterval >= 900 ? storedInterval : 1_800
+
+        if let data = defaults.data(forKey: DefaultsKey.watched),
+           let value = try? CodingSupport.decoder.decode([WatchedDevice].self, from: data) {
+            watched = value
+        }
+        if let data = defaults.data(forKey: DefaultsKey.events),
+           let value = try? CodingSupport.decoder.decode([SigningEvent].self, from: data) {
+            events = value
+        }
+        if let data = defaults.data(forKey: DefaultsKey.comparison),
+           let value = try? CodingSupport.decoder.decode([ComparedFirmware].self, from: data) {
+            comparison = value
+        }
+    }
+
+    var currentDeviceIdentifier: String {
+        var info = utsname()
+        uname(&info)
+        return withUnsafePointer(to: &info.machine) { pointer in
+            pointer.withMemoryRebound(to: CChar.self, capacity: 1) { String(cString: $0) }
+        }
+    }
+
+    var currentSystemVersion: String { UIDevice.current.systemVersion }
+    var currentDevice: Device? { devices.first { $0.identifier == currentDeviceIdentifier } }
+
+    func bootstrap() async {
+        guard !didBootstrap else { return }
+        didBootstrap = true
+        await loadDevices()
+    }
+
+    func loadDevices(force: Bool = false) async {
+        guard !isLoadingCatalog else { return }
+        if !force, let cached = await cache.catalog() {
+            devices = sorted(cached.value)
+            lastUpdated = cached.storedAt
+            isOffline = true
+        }
+
+        isLoadingCatalog = true
+        defer { isLoadingCatalog = false }
+
+        async let ipswDevices = try? client.devices(kind: .ipsw)
+        async let otaDevices = try? client.devices(kind: .ota)
+        let (ipsw, ota) = await (ipswDevices, otaDevices)
+
+        guard ipsw != nil || ota != nil else {
+            isOffline = !devices.isEmpty
+            errorMessage = devices.isEmpty ? "无法连接固件数据服务，请检查网络后重试。" : "更新失败，当前显示离线缓存。"
+            return
+        }
+
+        var merged: [String: Device] = [:]
+        for (kind, list) in [(FirmwareKind.ipsw, ipsw), (.ota, ota)] {
+            for device in list ?? [] {
+                if var existing = merged[device.identifier] {
+                    var sources = existing.sources ?? []
+                    if !sources.contains(kind) { sources.append(kind) }
+                    existing.sources = sources.sorted { $0.rawValue < $1.rawValue }
+                    merged[device.identifier] = existing
+                } else {
+                    var copy = device
+                    copy.sources = [kind]
+                    merged[device.identifier] = copy
+                }
+            }
+        }
+
+        devices = sorted(Array(merged.values))
+        lastUpdated = .now
+        isOffline = false
+        await cache.saveCatalog(devices)
+        if ipsw == nil || ota == nil {
+            infoMessage = "部分固件目录暂时不可用，已保留可用的数据。"
+        }
+    }
+
+    func detail(for device: Device, kind: FirmwareKind) -> Device? {
+        details[Self.detailKey(device.identifier, kind: kind)]
+    }
+
+    func detailDate(for device: Device, kind: FirmwareKind) -> Date? {
+        detailDates[Self.detailKey(device.identifier, kind: kind)]
+    }
+
+    func isLoading(_ device: Device, kind: FirmwareKind) -> Bool {
+        loadingDetails.contains(Self.detailKey(device.identifier, kind: kind))
+    }
+
+    func loadDevice(_ device: Device, kind: FirmwareKind, force: Bool = false) async {
+        let key = Self.detailKey(device.identifier, kind: kind)
+        if !force, details[key] != nil { return }
+
+        if !force, let cached = await cache.device(device.identifier, kind: kind) {
+            var cachedDevice = cached.value
+            cachedDevice.sources = device.sources
+            details[key] = cachedDevice
+            detailDates[key] = cached.storedAt
+        }
+
+        guard !loadingDetails.contains(key) else { return }
+        loadingDetails.insert(key)
+        defer { loadingDetails.remove(key) }
+
+        do {
+            var fresh = try await client.device(device.identifier, kind: kind)
+            fresh.sources = device.sources
+            details[key] = fresh
+            detailDates[key] = .now
+            isOffline = false
+            await cache.saveDevice(fresh, kind: kind)
+        } catch {
+            if details[key] == nil {
+                errorMessage = error.localizedDescription
+            } else {
+                isOffline = true
+                infoMessage = "网络不可用，正在显示 \(device.name) 的离线数据。"
+            }
+        }
+    }
+
+    func isWatched(_ device: Device) -> Bool {
+        watched.contains { $0.id == device.identifier }
+    }
+
+    func toggleWatch(_ device: Device) {
+        if let index = watched.firstIndex(where: { $0.id == device.identifier }) {
+            watched.remove(at: index)
+        } else {
+            var states: [String: Bool] = [:]
+            for kind in FirmwareKind.allCases {
+                if let detail = detail(for: device, kind: kind) {
+                    states = SigningTracker.mergedStates(previous: states, device: detail, kind: kind)
+                }
+            }
+            watched.append(WatchedDevice(device: device, states: states))
+            sortWatched()
+            if monitoringEnabled { updateBackgroundSchedule() }
+        }
+        persistWatched()
+    }
+
+    func removeWatched(at offsets: IndexSet) {
+        watched.remove(atOffsets: offsets)
+        persistWatched()
+        updateBackgroundSchedule()
+    }
+
+    func clearHistory() {
+        events = []
+        persistEvents()
+    }
+
+    func refreshWatched(notify: Bool, force: Bool = true) async {
+        guard !isMonitoring, !watched.isEmpty else { return }
+        if !force, let lastAutomaticCheck, Date.now.timeIntervalSince(lastAutomaticCheck) < 300 { return }
+        lastAutomaticCheck = .now
+        isMonitoring = true
+        defer { isMonitoring = false }
+
+        let targets = watched
+        var collected: [SigningEvent] = []
+        var failedRequests = 0
+
+        for target in targets {
+            if Task.isCancelled { break }
+            for kind in FirmwareKind.allCases where kind == .ipsw || monitorOTA {
+                if Task.isCancelled { break }
+                do {
+                    var fresh = try await client.device(target.id, kind: kind)
+                    fresh.sources = devices.first { $0.id == target.id }?.sources
+                    details[Self.detailKey(target.id, kind: kind)] = fresh
+                    detailDates[Self.detailKey(target.id, kind: kind)] = .now
+                    await cache.saveDevice(fresh, kind: kind)
+
+                    guard let index = watched.firstIndex(where: { $0.id == target.id }) else { continue }
+                    let previous = watched[index].states
+                    let changes = SigningTracker.events(previous: previous, device: fresh, kind: kind)
+                    watched[index].states = SigningTracker.mergedStates(previous: previous, device: fresh, kind: kind)
+                    watched[index].lastChecked = .now
+                    collected.append(contentsOf: changes)
+                } catch {
+                    failedRequests += 1
+                }
+            }
+        }
+
+        if !collected.isEmpty {
+            events = Array((collected + events).prefix(500))
+            persistEvents()
+            if notify {
+                NotificationService.shared.send(events: collected)
+            }
+        }
+        persistWatched()
+        lastUpdated = .now
+        if failedRequests > 0 {
+            infoMessage = "本次监控有 \(failedRequests) 个请求未完成，将在下次自动重试。"
+        }
+    }
+
+    func isCompared(_ item: ComparedFirmware) -> Bool {
+        comparison.contains(item)
+    }
+
+    func toggleComparison(_ item: ComparedFirmware) {
+        if let index = comparison.firstIndex(of: item) {
+            comparison.remove(at: index)
+        } else if comparison.count < 3 {
+            comparison.append(item)
+        } else {
+            infoMessage = "最多同时对比 3 个固件，请先移除一个版本。"
+            return
+        }
+        persistComparison()
+    }
+
+    func removeComparison(at offsets: IndexSet) {
+        comparison.remove(atOffsets: offsets)
+        persistComparison()
+    }
+
+    func clearComparison() {
+        comparison = []
+        persistComparison()
+    }
+
+    func updateBackgroundSchedule() {
+        guard monitoringEnabled, !watched.isEmpty else {
+            BackgroundRefreshCoordinator.cancel()
+            return
+        }
+        BackgroundRefreshCoordinator.schedule(after: refreshInterval)
+    }
+
+    private func sorted(_ devices: [Device]) -> [Device] {
+        devices.sorted { left, right in
+            let leftWatched = isWatched(left)
+            if leftWatched != isWatched(right) { return leftWatched }
+            if left.category != right.category { return left.category.rawValue < right.category.rawValue }
+            return left.name.localizedStandardCompare(right.name) == .orderedAscending
+        }
+    }
+
+    private func sortWatched() {
+        watched.sort { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+    }
+
+    private func persistWatched() {
+        guard let data = try? CodingSupport.encoder.encode(watched) else { return }
+        defaults.set(data, forKey: DefaultsKey.watched)
+    }
+
+    private func persistEvents() {
+        guard let data = try? CodingSupport.encoder.encode(events) else { return }
+        defaults.set(data, forKey: DefaultsKey.events)
+    }
+
+    private func persistComparison() {
+        guard let data = try? CodingSupport.encoder.encode(comparison) else { return }
+        defaults.set(data, forKey: DefaultsKey.comparison)
+    }
+
+    private static func detailKey(_ identifier: String, kind: FirmwareKind) -> String {
+        "\(identifier)|\(kind.rawValue)"
+    }
+}
+
+private enum DefaultsKey {
+    static let watched = "library.watched"
+    static let events = "library.events"
+    static let comparison = "library.comparison"
+    static let monitoringEnabled = "monitor.enabled"
+    static let monitorOTA = "monitor.ota"
+    static let refreshInterval = "monitor.interval"
+}

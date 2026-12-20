@@ -1,0 +1,268 @@
+import SwiftUI
+import UserNotifications
+
+struct MonitorView: View {
+    @EnvironmentObject private var model: AppModel
+    @State private var shareURL: IdentifiableURL?
+    @State private var exportError: String?
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    HStack {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(model.monitoringEnabled ? "自动监控已开启" : "自动监控已暂停")
+                                .font(.headline)
+                            Text(model.monitoringEnabled ? "iOS 会在合适的后台时机检查变化" : "仍可使用手动检查")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        if model.isMonitoring { ProgressView() }
+                    }
+                    Button {
+                        Task { await model.refreshWatched(notify: false) }
+                    } label: {
+                        Label("立即检查所有收藏", systemImage: "arrow.triangle.2.circlepath")
+                    }
+                    .disabled(model.watched.isEmpty || model.isMonitoring)
+                } footer: {
+                    Text("首次收藏仅建立签名基线，不会把历史状态当作变化推送。后台检查由系统调度，并非固定时间轮询。")
+                }
+
+                Section("收藏设备 · \(model.watched.count)") {
+                    if model.watched.isEmpty {
+                        Text("在设备库点击星标，即可开始监控。")
+                            .foregroundStyle(.secondary)
+                    } else {
+                        ForEach(model.watched) { watched in
+                            if let device = model.devices.first(where: { $0.id == watched.id }) {
+                                NavigationLink {
+                                    DeviceDetailView(device: device)
+                                } label: {
+                                    WatchedRow(watched: watched)
+                                }
+                            } else {
+                                WatchedRow(watched: watched)
+                            }
+                        }
+                        .onDelete(perform: model.removeWatched)
+                    }
+                }
+
+                Section {
+                    ForEach(model.events) { event in
+                        SigningEventRow(event: event)
+                            .padding(.vertical, 3)
+                    }
+                    if model.events.isEmpty {
+                        Text("还没有签名变化记录。")
+                            .foregroundStyle(.secondary)
+                    }
+                } header: {
+                    HStack {
+                        Text("变化历史")
+                        Spacer()
+                        if !model.events.isEmpty {
+                            Button("清空") { model.clearHistory() }
+                        }
+                    }
+                } footer: {
+                    Text("最多保留最近 500 条记录，所有数据仅保存在本机。")
+                }
+
+                Section {
+                    Button {
+                        exportLibrary()
+                    } label: {
+                        Label("导出收藏与历史（JSON）", systemImage: "square.and.arrow.up")
+                    }
+                    .disabled(model.watched.isEmpty && model.events.isEmpty)
+                }
+            }
+            .navigationTitle("监控")
+            .toolbar {
+                NavigationLink {
+                    SettingsView()
+                } label: {
+                    Image(systemName: "gearshape")
+                }
+            }
+            .firmwareSheet(item: $shareURL)
+            .alert("导出失败", isPresented: Binding(get: { exportError != nil }, set: { if !$0 { exportError = nil } })) {
+                Button("好", role: .cancel) {}
+            } message: {
+                Text(exportError ?? "")
+            }
+        }
+    }
+
+    private func exportLibrary() {
+        do {
+            shareURL = IdentifiableURL(url: try ExportCenter.libraryJSON(watched: model.watched, events: model.events))
+        } catch {
+            exportError = error.localizedDescription
+        }
+    }
+}
+
+private struct WatchedRow: View {
+    let watched: WatchedDevice
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            HStack {
+                Text(watched.name).font(.headline)
+                Spacer()
+                Text("\(watched.states.values.filter { $0 }.count) 个开放状态")
+                    .font(.caption)
+                    .foregroundStyle(.green)
+            }
+            Text(watched.id).font(.caption.monospaced()).foregroundStyle(.secondary)
+            Text(watched.lastChecked.map { "上次检查：\($0.preciseDate)" } : "等待建立基线")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+        .padding(.vertical, 3)
+    }
+}
+
+struct SigningEventRow: View {
+    let event: SigningEvent
+
+    private var color: Color {
+        switch event.eventKind {
+        case .opened: .green
+        case .closed: .red
+        case .newRelease: .blue
+        }
+    }
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 12) {
+            Image(systemName: event.eventKind.systemImage)
+                .font(.title3)
+                .foregroundStyle(color)
+                .frame(width: 28)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(event.eventKind.title)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(color)
+                Text("\(event.deviceName) · \(event.kind.title) \(event.version)")
+                    .font(.subheadline)
+                Text("Build \(event.build) · \(event.date.preciseDate)")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            Spacer()
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding()
+        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+    }
+}
+
+struct SettingsView: View {
+    @EnvironmentObject private var model: AppModel
+    @Environment(\.openURL) private var openURL
+    @AppStorage("appearance") private var appearance = AppTheme.system
+    @AppStorage("accent") private var accent = AccentChoice.indigo
+    @State private var notificationStatus = UNAuthorizationStatus.notDetermined
+
+    var body: some View {
+        Form {
+            Section {
+                Toggle("自动签名监控", isOn: $model.monitoringEnabled)
+                if model.monitoringEnabled {
+                    Picker("建议检查间隔", selection: $model.refreshInterval) {
+                        Text("30 分钟").tag(TimeInterval(1_800))
+                        Text("1 小时").tag(TimeInterval(3_600))
+                        Text("3 小时").tag(TimeInterval(10_800))
+                        Text("6 小时").tag(TimeInterval(21_600))
+                    }
+                    Toggle("同时监控 OTA 签名", isOn: $model.monitorOTA)
+                }
+            } footer: {
+                Text("30 分钟是最短建议间隔，不代表保证执行时间。iOS 会根据电量、网络和应用使用情况安排后台刷新；收藏过多时检查会分批完成。")
+            }
+
+            Section("本地通知") {
+                HStack {
+                    Label(notificationTitle, systemImage: notificationStatus == .authorized ? "bell.fill" : "bell.slash")
+                    Spacer()
+                    if notificationStatus == .notDetermined {
+                        Button("开启") {
+                            Task {
+                                _ = await NotificationService.shared.requestAuthorization()
+                                notificationStatus = await NotificationService.shared.authorizationStatus()
+                            }
+                        }
+                    } else if notificationStatus == .denied {
+                        Button("前往设置") {
+                            if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+                        }
+                    }
+                }
+            } footer: {
+                Text("签名变化通过设备本地通知提醒，不需要账号，也不会经过第三方推送服务器。")
+            }
+
+            Section("外观") {
+                Picker("颜色模式", selection: $appearance) {
+                    ForEach(AppTheme.allCases) { item in Text(item.title).tag(item) }
+                }
+                Picker("强调色", selection: $accent) {
+                    ForEach(AccentChoice.allCases) { item in Text(item.title).tag(item) }
+                }
+                HStack(spacing: 14) {
+                    ForEach(AccentChoice.allCases) { item in
+                        Circle()
+                            .fill(item.color)
+                            .frame(width: 28, height: 28)
+                            .overlay { if accent == item { Image(systemName: "checkmark").foregroundStyle(.white).font(.caption.bold()) } }
+                            .onTapGesture { accent = item }
+                            .accessibilityLabel(item.title)
+                    }
+                }
+            }
+
+            Section("离线与数据") {
+                Label("自动缓存设备目录和已查看固件", systemImage: "externaldrive")
+                Label("收藏、对比和下载记录保存在本机", systemImage: "lock.fill")
+                Link(destination: URL(string: "https://ipsw.me")!) {
+                    Label("固件数据来源：IPSW.me", systemImage: "link")
+                }
+            } footer: {
+                Text("缓存文件不进入 iCloud 备份。离线状态会显示数据时间，网络恢复后可下拉刷新。")
+            }
+
+            Section("恢复提示") {
+                Text("开放签名只代表 Apple 当前允许常规验证，并不保证每次恢复成功。操作前请备份数据，确认设备标识、Build 和工具兼容性。停止签名的版本无法通过常规 iTunes/Finder 恢复。")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+
+            Section("关于") {
+                LabeledContent("应用", value: "固件雷达 Firmware Radar")
+                LabeledContent("版本", value: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0")
+                Text("独立设计，不隶属于 Apple 或 IPSW.me。Apple、iPhone、iPad 等名称仅用于标识兼容设备。")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .navigationTitle("设置")
+        .task { notificationStatus = await NotificationService.shared.authorizationStatus() }
+    }
+
+    private var notificationTitle: String {
+        switch notificationStatus {
+        case .authorized: "通知已开启"
+        case .denied: "通知已关闭"
+        case .provisional: "临时通知已开启"
+        case .ephemeral: "App Clip 通知已开启"
+        case .notDetermined: "尚未设置通知"
+        @unknown default: "通知状态未知"
+        }
+    }
+}
