@@ -47,7 +47,6 @@ enum BackgroundRefreshCoordinator {
         BGTaskScheduler.shared.cancel(taskRequestWithIdentifier: identifier)
         let request = BGAppRefreshTaskRequest(identifier: identifier)
         request.earliestBeginDate = Date().addingTimeInterval(max(900, interval))
-        request.requiresNetworkConnectivity = true
         do {
             try BGTaskScheduler.shared.submit(request)
         } catch {

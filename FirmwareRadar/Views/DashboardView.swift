@@ -54,7 +54,7 @@ struct DashboardView: View {
                     .tracking(1.4)
                 Text("每一次签名变化，\n都不错过。")
                     .font(.system(size: 30, weight: .bold, design: .rounded))
-                Text(model.lastUpdated.map { "数据更新于 \($0.preciseDate)" } : "正在准备固件数据…")
+                Text(model.lastUpdated.map { "数据更新于 \($0.preciseDate)" } ?? "正在准备固件数据…")
                     .font(.caption)
                     .opacity(0.82)
             }
@@ -144,7 +144,7 @@ struct DashboardView: View {
                                 DeviceSymbol(category: device.category)
                                 VStack(alignment: .leading, spacing: 4) {
                                     Text(watched.name).font(.headline)
-                                    Text(watched.lastChecked.map { "检查于 \($0.preciseDate)" } : "等待首次检查")
+                                    Text(watched.lastChecked.map { "检查于 \($0.preciseDate)" } ?? "等待首次检查")
                                         .font(.caption)
                                         .foregroundStyle(.secondary)
                                 }

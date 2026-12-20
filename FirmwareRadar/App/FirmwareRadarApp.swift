@@ -38,10 +38,11 @@ struct FirmwareRadarApp: App {
                 }
         }
         .backgroundTask(.appRefresh(BackgroundRefreshCoordinator.identifier)) {
-            if model.monitoringEnabled {
+            let monitoringEnabled = await model.monitoringEnabled
+            if monitoringEnabled {
                 await model.refreshWatched(notify: true)
             }
-            model.updateBackgroundSchedule()
+            await model.updateBackgroundSchedule()
         }
     }
 }

@@ -120,7 +120,7 @@ private struct WatchedRow: View {
                     .foregroundStyle(.green)
             }
             Text(watched.id).font(.caption.monospaced()).foregroundStyle(.secondary)
-            Text(watched.lastChecked.map { "上次检查：\($0.preciseDate)" } : "等待建立基线")
+            Text(watched.lastChecked.map { "上次检查：\($0.preciseDate)" } ?? "等待建立基线")
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }
@@ -187,7 +187,7 @@ struct SettingsView: View {
                 Text("30 分钟是最短建议间隔，不代表保证执行时间。iOS 会根据电量、网络和应用使用情况安排后台刷新；收藏过多时检查会分批完成。")
             }
 
-            Section("本地通知") {
+            Section {
                 HStack {
                     Label(notificationTitle, systemImage: notificationStatus == .authorized ? "bell.fill" : "bell.slash")
                     Spacer()
@@ -204,6 +204,8 @@ struct SettingsView: View {
                         }
                     }
                 }
+            } header: {
+                Text("本地通知")
             } footer: {
                 Text("签名变化通过设备本地通知提醒，不需要账号，也不会经过第三方推送服务器。")
             }
