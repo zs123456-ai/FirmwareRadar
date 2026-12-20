@@ -82,9 +82,10 @@ final class ModelsTests: XCTestCase {
         let item = ComparedFirmware(deviceID: "iPhone99,1", deviceName: "Test, iPhone", kind: .ipsw, firmware: makeFirmware())
         let url = try ExportCenter.comparisonCSV([item])
         defer { try? FileManager.default.removeItem(at: url) }
-        let content = try String(contentsOf: url, encoding: .utf8)
+        let data = try Data(contentsOf: url)
+        let content = try XCTUnwrap(String(data: data.dropFirst(3), encoding: .utf8))
         XCTAssertTrue(content.contains("\"Test, iPhone\""))
-        XCTAssertTrue(content.hasPrefix("\u{FEFF}"))
+        XCTAssertEqual(Array(data.prefix(3)), [0xEF, 0xBB, 0xBF])
     }
 
     private func makeFirmware(

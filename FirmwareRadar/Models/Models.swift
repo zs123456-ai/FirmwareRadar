@@ -62,7 +62,7 @@ struct Firmware: Codable, Identifiable, Hashable, Sendable {
             return marketingversion
         }
         if version.hasPrefix("9.9.") {
-            return String(version.dropFirst(3))
+            return version.split(separator: ".").dropFirst(2).joined(separator: ".")
         }
         return version
     }
