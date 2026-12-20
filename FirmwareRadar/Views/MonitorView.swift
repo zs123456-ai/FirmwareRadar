@@ -229,12 +229,14 @@ struct SettingsView: View {
                 }
             }
 
-            Section("离线与数据") {
+            Section {
                 Label("自动缓存设备目录和已查看固件", systemImage: "externaldrive")
                 Label("收藏、对比和下载记录保存在本机", systemImage: "lock.fill")
                 Link(destination: URL(string: "https://ipsw.me")!) {
                     Label("固件数据来源：IPSW.me", systemImage: "link")
                 }
+            } header: {
+                Text("离线与数据")
             } footer: {
                 Text("缓存文件不进入 iCloud 备份。离线状态会显示数据时间，网络恢复后可下拉刷新。")
             }
