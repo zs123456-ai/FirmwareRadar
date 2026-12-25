@@ -55,6 +55,19 @@ jobs:
           TEAM_ID="$(/usr/libexec/PlistBuddy -c 'Print :TeamIdentifier:0' "$PROFILE_PLIST")"
           APP_ID="$(/usr/libexec/PlistBuddy -c 'Print :Entitlements:application-identifier' "$PROFILE_PLIST")"
 
+          PROFILE_EXPIRY="$(plutil -extract ExpirationDate raw -o - "$PROFILE_PLIST")"
+          PROFILE_EXPIRY_TS="$(date -j -u -f "%Y-%m-%dT%H:%M:%SZ" "$PROFILE_EXPIRY" +%s)"
+          if [ "$PROFILE_EXPIRY_TS" -le "$(date -u +%s)" ]; then
+            echo "::error::描述文件已于 $PROFILE_EXPIRY 过期，请在开发者后台重新生成有效的 Development/Ad Hoc 描述文件。"
+            exit 1
+          fi
+
+          if ! openssl pkcs12 -in "$CERT_PATH" -passin pass:"$IOS_P12_PASSWORD" -nokeys -clcerts 2>/dev/null \
+              | openssl x509 -noout -checkend 0 >/dev/null; then
+            echo "::error::P12 中的签名证书已过期，请重新签发证书后再导出。"
+            exit 1
+          fi
+
           if [[ "$APP_ID" != "$TEAM_ID.$BUNDLE_ID" && "$APP_ID" != "$TEAM_ID.*" ]]; then
             echo "::error::描述文件的应用标识 $APP_ID 与 $TEAM_ID.$BUNDLE_ID 不匹配"
             exit 1
