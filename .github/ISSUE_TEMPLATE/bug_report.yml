@@ -1,0 +1,88 @@
+name: 问题反馈
+description: 报告一个可复现的问题，帮助改进固件雷达
+title: "[问题] "
+labels: ["问题"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        感谢反馈。请尽量提供完整信息，便于快速定位问题。
+        提交前请确认已查看 README 中的功能说明与构建方式。
+
+  - type: input
+    id: device
+    attributes:
+      label: 设备型号
+      description: 可在应用「本机硬件」卡片中查看机型标识
+      placeholder: 例如 iPhone 15 Pro（iPhone16,1）
+    validations:
+      required: true
+
+  - type: input
+    id: system
+    attributes:
+      label: 系统版本与 Build
+      description: 例如 iOS 27.2 (24B100)
+      placeholder: iOS 27.2 (24B100)
+    validations:
+      required: true
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: 问题所属模块
+      options:
+        - 设备库与搜索
+        - 固件详情与签名状态
+        - 本机硬件
+        - 签名监控与通知
+        - 下载与校验
+        - 版本对比与导出
+        - 网络连接
+        - 其他
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤
+      description: 请按顺序描述操作步骤
+      placeholder: |
+        1. 打开...
+        2. 点击...
+        3. 出现...
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: 期望结果
+    validations:
+      required: true
+
+  - type: textarea
+    id: actual
+    attributes:
+      label: 实际结果
+      description: 如有截图或录屏，可直接拖入此处
+    validations:
+      required: true
+
+  - type: input
+    id: appversion
+    attributes:
+      label: 应用版本
+      description: 设置页「关于」中可查看
+      placeholder: 1.0 (1)
+
+  - type: checkboxes
+    id: confirm
+    attributes:
+      label: 确认事项
+      options:
+        - label: 我已确认该问题在最新构建中仍可复现
+          required: true
+        - label: 我已移除提交内容中的个人隐私信息
+          required: true
