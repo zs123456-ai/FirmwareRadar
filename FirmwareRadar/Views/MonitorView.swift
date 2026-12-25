@@ -210,6 +210,16 @@ struct SettingsView: View {
                 Text("签名变化通过设备本地通知提醒，不需要账号，也不会经过第三方推送服务器。")
             }
 
+            Section {
+                Toggle("使用蜂窝网络获取数据", isOn: $model.allowsCellular)
+                Toggle("仅 Wi-Fi 下载固件", isOn: $model.wifiOnlyDownloads)
+                LabeledContent("当前网络", value: model.networkSnapshot.title)
+            } header: {
+                Text("网络")
+            } footer: {
+                Text("关闭蜂窝数据后，仅在无线局域网下更新固件目录与签名状态。启用仅 Wi-Fi 下载可避免大体积固件消耗流量，等待网络恢复后会自动继续。")
+            }
+
             Section("外观") {
                 Picker("颜色模式", selection: $appearance) {
                     ForEach(AppTheme.allCases) { item in Text(item.title).tag(item) }

@@ -13,7 +13,8 @@ struct DashboardView: View {
                     if model.isOffline {
                         OfflineBanner(date: model.lastUpdated)
                     }
-                    currentDevice
+                    networkBanner
+                    hardwareSection
                     statistics
                     watchedSection
                     recentEvents
@@ -67,58 +68,153 @@ struct DashboardView: View {
     }
 
     @ViewBuilder
-    private var currentDevice: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            SectionHeading(title: "我的设备", subtitle: model.currentSystemVersion)
-            if let device = model.currentDevice {
-                let detail = model.detail(for: device, kind: .ipsw)
-                let latest = detail?.firmwares?.filter(\.signed).max { VersionNumber($0.displayVersion) < VersionNumber($1.displayVersion) }
-                let downgrades = detail?.firmwares?.filter {
-                    $0.signed && VersionNumber($0.displayVersion) < VersionNumber(model.currentSystemVersion)
-                }.count ?? 0
-                NavigationLink {
-                    DeviceDetailView(device: device)
-                } label: {
-                    HStack(spacing: 14) {
-                        DeviceSymbol(category: device.category, size: 52)
-                        VStack(alignment: .leading, spacing: 5) {
-                            Text(device.name).font(.headline)
-                            Text("\(device.identifier) · 当前 \(model.currentSystemVersion)")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                            if let latest {
-                                Text("最新开放签名：\(latest.displayVersion) (\(latest.buildid))")
-                                    .font(.subheadline)
-                                    .foregroundStyle(.green)
-                            } else {
-                                Text("正在读取签名状态…")
-                                    .font(.subheadline)
-                                    .foregroundStyle(.secondary)
-                            }
-                        }
-                        Spacer()
-                        if downgrades > 0 {
-                            VStack {
-                                Text("\(downgrades)").font(.title3.bold())
-                                Text("可降级").font(.caption2)
-                            }
-                            .foregroundStyle(.tint)
-                        }
-                    }
-                    .padding()
-                    .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+    private var networkBanner: some View {
+        let snapshot = model.networkSnapshot
+        if snapshot.status != .online || snapshot.restrictionNote != nil {
+            HStack(spacing: 12) {
+                Image(systemName: snapshot.systemImage)
+                    .font(.title3)
+                    .foregroundStyle(snapshot.status == .offline ? .orange : .blue)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(snapshot.title).font(.subheadline.weight(.semibold))
+                    Text(networkNote(for: snapshot))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
                 }
-                .buttonStyle(.plain)
-                .task(id: device.identifier) { await model.loadDevice(device, kind: .ipsw) }
-            } else {
-                Label("当前设备 \(model.currentDeviceIdentifier) 尚未收录，系统版本为 \(model.currentSystemVersion)。", systemImage: "iphone")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding()
-                    .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18))
+                Spacer(minLength: 8)
+                if snapshot.status == .offline {
+                    Button("重试") {
+                        Task { await model.loadDevices(force: true) }
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+                }
             }
+            .padding(14)
+            .background((snapshot.status == .offline ? Color.orange : Color.blue).opacity(0.1), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
         }
+    }
+
+    private func networkNote(for snapshot: NetworkSnapshot) -> String {
+        if let note = snapshot.restrictionNote { return note }
+        switch snapshot.status {
+        case .offline: return "已保留离线缓存，网络恢复后会自动重新同步。"
+        case .waiting: return "正在确认链路，稍后会自动重试。"
+        case .online: return "当前链路正常。"
+        }
+    }
+
+    @ViewBuilder
+    private var hardwareSection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            SectionHeading(title: "本机硬件", subtitle: model.hardware.chipName)
+
+            VStack(alignment: .leading, spacing: 14) {
+                HStack(spacing: 14) {
+                    DeviceSymbol(category: model.hardware.category, size: 52)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(model.hardware.displayName).font(.headline)
+                        Text("\(model.hardware.modelIdentifier) · iOS \(model.currentSystemVersion) (\(model.currentBuildNumber))")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                    Spacer(minLength: 8)
+                    if let firmware = model.currentBuildFirmware {
+                        SignedBadge(signed: firmware.signed)
+                    }
+                }
+
+                LazyVGrid(columns: columns, spacing: 10) {
+                    hardwareMetric("芯片", model.hardware.chipName ?? "未知", "cpu")
+                    hardwareMetric("内存", model.hardware.formattedMemory, "memorychip")
+                    hardwareMetric("系统版本", model.currentSystemVersion, "square.stack.3d.up")
+                    hardwareMetric("可用存储", model.hardware.formattedStorageAvailable, "internaldrive")
+                }
+
+                if let used = model.hardware.storageUsedFraction {
+                    VStack(alignment: .leading, spacing: 6) {
+                        ProgressView(value: used)
+                        Text("已用 \(Int((used * 100).rounded()))% · 总容量 \(model.hardware.formattedStorageTotal)")
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+
+                HStack(spacing: 8) {
+                    statusChip(model.hardware.thermalTitle, systemImage: "thermometer.medium", warning: model.hardware.isThermalConstrained)
+                    if model.hardware.lowPowerMode {
+                        statusChip("低电量模式", systemImage: "battery.25", warning: true)
+                    }
+                    if let battery = model.hardware.batteryTitle {
+                        statusChip(battery, systemImage: "battery.50", warning: model.hardware.isLowBattery)
+                    }
+                }
+
+                if let firmware = model.currentBuildFirmware {
+                    Text(firmware.signed
+                         ? "当前 Build 仍可签名，可用 Finder 直接恢复同一版本。"
+                         : "当前 Build 已停止签名，恢复前请确认目标版本的签名状态。")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                } else if model.currentDevice == nil {
+                    Text("固件库暂未收录该机型，硬件信息仍可正常读取。")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+
+                HStack(spacing: 10) {
+                    let isWatched = model.currentDevice.map { model.isWatched($0) } ?? false
+                    Button {
+                        Task { await model.watchCurrentDevice() }
+                    } label: {
+                        Label(isWatched ? "已监控本机" : "监控本机", systemImage: isWatched ? "bell.badge.fill" : "bell.badge")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(isWatched || model.currentDevice == nil)
+
+                    if let device = model.currentDevice {
+                        NavigationLink {
+                            DeviceDetailView(device: device)
+                        } label: {
+                            Label("查看固件", systemImage: "list.bullet.rectangle")
+                                .frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.bordered)
+                    }
+                }
+            }
+            .padding()
+            .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .task(id: model.currentDeviceIdentifier) { await model.prepareCurrentDevice() }
+        }
+    }
+
+    private func hardwareMetric(_ title: String, _ value: String, _ systemImage: String) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Image(systemName: systemImage)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            Text(value)
+                .font(.subheadline.weight(.semibold))
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+            Text(title)
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(10)
+        .background(Color(.tertiarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+    }
+
+    private func statusChip(_ title: String, systemImage: String, warning: Bool) -> some View {
+        Label(title, systemImage: systemImage)
+            .font(.caption2.weight(.medium))
+            .padding(.horizontal, 8)
+            .padding(.vertical, 4)
+            .background((warning ? Color.orange : Color.secondary).opacity(0.12), in: Capsule())
+            .foregroundStyle(warning ? Color.orange : Color.secondary)
     }
 
     private var statistics: some View {

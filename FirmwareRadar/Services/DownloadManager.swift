@@ -44,6 +44,11 @@ final class DownloadManager: NSObject, ObservableObject, URLSessionDownloadDeleg
     static let shared = DownloadManager()
     static let sessionIdentifier = "com.firmwareRadar.downloads"
 
+    /// 设置页「仅 Wi-Fi 下载」写入的偏好。
+    static var wifiOnly: Bool {
+        UserDefaults.standard.bool(forKey: "network.wifiOnly")
+    }
+
     @Published private(set) var items: [DownloadItem] = []
     @Published private(set) var verifying: Set<String> = []
     @Published private(set) var verificationResults: [String: VerificationResult] = [:]
@@ -199,6 +204,7 @@ final class DownloadManager: NSObject, ObservableObject, URLSessionDownloadDeleg
         } else {
             var request = URLRequest(url: item.url)
             request.timeoutInterval = 60
+            request.allowsCellularAccess = !Self.wifiOnly
             task = session.downloadTask(with: request)
         }
         task.taskDescription = item.id
@@ -297,9 +303,21 @@ final class DownloadManager: NSObject, ObservableObject, URLSessionDownloadDeleg
         DispatchQueue.main.async {
             guard let index = self.items.firstIndex(where: { $0.id == id }) else { return }
             self.items[index].downloadedBytes = totalBytesWritten
+            self.items[index].errorMessage = nil
             if totalBytesExpectedToWrite > 0 {
                 self.items[index].expectedBytes = totalBytesExpectedToWrite
             }
+        }
+    }
+
+    func urlSession(_ session: URLSession, taskIsWaitingForConnectivity task: URLSessionTask) {
+        guard let id = task.taskDescription else { return }
+        DispatchQueue.main.async {
+            guard let index = self.items.firstIndex(where: { $0.id == id }) else { return }
+            self.items[index].errorMessage = Self.wifiOnly
+                ? "已开启仅 Wi-Fi 下载，正在等待无线局域网。"
+                : "正在等待网络连接，恢复后会自动继续。"
+            self.persist()
         }
     }
 

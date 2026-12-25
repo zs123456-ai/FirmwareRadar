@@ -23,6 +23,8 @@
 		07000000000000000000000E /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 05000000000000000000000E /* RootView.swift */; };
 		07000000000000000000000F /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 05000000000000000000000F /* Assets.xcassets */; };
 		070000000000000000000010 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 050000000000000000000011 /* PrivacyInfo.xcprivacy */; };
+		070000000000000000000011 /* HardwareProfile.swift in Sources */ = {isa = PBXBuildFile; fileRef = 050000000000000000000012 /* HardwareProfile.swift */; };
+		070000000000000000000012 /* NetworkMonitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 050000000000000000000013 /* NetworkMonitor.swift */; };
 		080000000000000000000001 /* ModelsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 060000000000000000000001 /* ModelsTests.swift */; };
 /* End PBXBuildFile section */
 
@@ -56,6 +58,8 @@
 		05000000000000000000000F /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcassets; path = Assets.xcassets; sourceTree = "<group>"; };
 		050000000000000000000010 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		050000000000000000000011 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		050000000000000000000012 /* HardwareProfile.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HardwareProfile.swift; sourceTree = "<group>"; };
+		050000000000000000000013 /* NetworkMonitor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NetworkMonitor.swift; sourceTree = "<group>"; };
 		060000000000000000000001 /* ModelsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ModelsTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -136,8 +140,10 @@
 			isa = PBXGroup;
 			children = (
 				050000000000000000000004 /* DownloadManager.swift */,
+				050000000000000000000012 /* HardwareProfile.swift */,
 				050000000000000000000005 /* IPSWClient.swift */,
 				050000000000000000000006 /* MonitoringServices.swift */,
+				050000000000000000000013 /* NetworkMonitor.swift */,
 				050000000000000000000007 /* Utilities.swift */,
 			);
 			path = Services;
@@ -281,6 +287,8 @@
 				07000000000000000000000C /* DownloadsView.swift in Sources */,
 				07000000000000000000000D /* MonitorView.swift in Sources */,
 				07000000000000000000000E /* RootView.swift in Sources */,
+				070000000000000000000011 /* HardwareProfile.swift in Sources */,
+				070000000000000000000012 /* NetworkMonitor.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

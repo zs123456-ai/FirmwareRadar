@@ -1,4 +1,5 @@
 import BackgroundTasks
+import Combine
 import SwiftUI
 import UIKit
 
@@ -17,6 +18,24 @@ final class AppModel: ObservableObject {
     @Published private(set) var isOffline = false
     @Published var errorMessage: String?
     @Published var infoMessage: String?
+    @Published private(set) var hardware: HardwareProfile
+    @Published private(set) var networkSnapshot: NetworkSnapshot = .waiting
+
+    /// 是否允许通过蜂窝网络获取目录与监控数据。
+    @Published var allowsCellular: Bool {
+        didSet {
+            defaults.set(allowsCellular, forKey: DefaultsKey.allowsCellular)
+            let value = allowsCellular
+            Task { await client.setAllowsCellular(value) }
+        }
+    }
+
+    /// 是否只在 Wi-Fi 下下载固件包。
+    @Published var wifiOnlyDownloads: Bool {
+        didSet { defaults.set(wifiOnlyDownloads, forKey: DefaultsKey.wifiOnlyDownloads) }
+    }
+
+    let network: NetworkMonitor
 
     @Published var monitoringEnabled: Bool {
         didSet {
@@ -39,15 +58,21 @@ final class AppModel: ObservableObject {
     let client: IPSWClient
     private let cache: FirmwareCache
     private let defaults: UserDefaults
+    private var cancellables: Set<AnyCancellable> = []
     private var didBootstrap = false
     private var lastAutomaticCheck: Date?
+    private var wasOffline = false
 
     init(client: IPSWClient = IPSWClient(), cache: FirmwareCache = FirmwareCache(), defaults: UserDefaults = .standard) {
         self.client = client
         self.cache = cache
         self.defaults = defaults
+        self.network = NetworkMonitor()
+        self.hardware = HardwareReader.read()
         monitoringEnabled = defaults.object(forKey: DefaultsKey.monitoringEnabled) as? Bool ?? true
         monitorOTA = defaults.object(forKey: DefaultsKey.monitorOTA) as? Bool ?? false
+        allowsCellular = defaults.object(forKey: DefaultsKey.allowsCellular) as? Bool ?? true
+        wifiOnlyDownloads = defaults.object(forKey: DefaultsKey.wifiOnlyDownloads) as? Bool ?? false
         let storedInterval = defaults.double(forKey: DefaultsKey.refreshInterval)
         refreshInterval = storedInterval >= 900 ? storedInterval : 1_800
 
@@ -63,23 +88,60 @@ final class AppModel: ObservableObject {
            let value = try? CodingSupport.decoder.decode([ComparedFirmware].self, from: data) {
             comparison = value
         }
+
+        network.$snapshot
+            .removeDuplicates()
+            .sink { snapshot in
+                Task { @MainActor [weak self] in
+                    self?.applyNetwork(snapshot)
+                }
+            }
+            .store(in: &cancellables)
     }
 
-    var currentDeviceIdentifier: String {
-        var info = utsname()
-        uname(&info)
-        return withUnsafePointer(to: &info.machine) { pointer in
-            pointer.withMemoryRebound(to: CChar.self, capacity: 1) { String(cString: $0) }
-        }
+    var currentDeviceIdentifier: String { hardware.modelIdentifier }
+    var currentSystemVersion: String { hardware.systemVersion }
+    var currentBuildNumber: String { hardware.buildNumber }
+    var currentDevice: Device? { devices.first { $0.identifier == hardware.modelIdentifier } }
+
+    /// 当前系统 Build 对应的固件条目，用于判断「本机版本是否仍可签名」。
+    var currentBuildFirmware: Firmware? {
+        guard let device = currentDevice else { return nil }
+        return detail(for: device, kind: .ipsw)?.firmwares?.first { $0.buildid == hardware.buildNumber }
     }
 
-    var currentSystemVersion: String { UIDevice.current.systemVersion }
-    var currentDevice: Device? { devices.first { $0.identifier == currentDeviceIdentifier } }
+    func refreshHardware() {
+        hardware = HardwareReader.read()
+    }
+
+    func prepareCurrentDevice() async {
+        guard let device = currentDevice else { return }
+        await loadDevice(device, kind: .ipsw)
+    }
+
+    func watchCurrentDevice() async {
+        guard let device = currentDevice else { return }
+        await loadDevice(device, kind: .ipsw)
+        guard !isWatched(device) else { return }
+        toggleWatch(device)
+    }
 
     func bootstrap() async {
         guard !didBootstrap else { return }
         didBootstrap = true
+        await client.setAllowsCellular(allowsCellular)
+        refreshHardware()
         await loadDevices()
+    }
+
+    private func applyNetwork(_ snapshot: NetworkSnapshot) {
+        networkSnapshot = snapshot
+        let offline = snapshot.status == .offline
+        if wasOffline, !offline, isOffline {
+            infoMessage = "网络已恢复，正在重新同步固件数据。"
+            Task { await loadDevices(force: true) }
+        }
+        wasOffline = offline
     }
 
     func loadDevices(force: Bool = false) async {
@@ -207,6 +269,10 @@ final class AppModel: ObservableObject {
     func refreshWatched(notify: Bool, force: Bool = true) async {
         guard !isMonitoring, !watched.isEmpty else { return }
         if !force, let lastAutomaticCheck, Date.now.timeIntervalSince(lastAutomaticCheck) < 300 { return }
+        guard networkSnapshot.status != .offline else {
+            if force { infoMessage = "当前处于离线状态，已跳过本次检查。" }
+            return
+        }
         lastAutomaticCheck = .now
         isMonitoring = true
         defer { isMonitoring = false }
@@ -326,4 +392,6 @@ private enum DefaultsKey {
     static let monitoringEnabled = "monitor.enabled"
     static let monitorOTA = "monitor.ota"
     static let refreshInterval = "monitor.interval"
+    static let allowsCellular = "network.allowsCellular"
+    static let wifiOnlyDownloads = "network.wifiOnly"
 }

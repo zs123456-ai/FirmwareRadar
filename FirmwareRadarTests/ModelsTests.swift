@@ -88,6 +88,48 @@ final class ModelsTests: XCTestCase {
         XCTAssertEqual(Array(data.prefix(3)), [0xEF, 0xBB, 0xBF])
     }
 
+    func testHardwareCatalogMapsKnownDevices() {
+        XCTAssertEqual(HardwareCatalog.marketingName(for: "iPhone16,1"), "iPhone 15 Pro")
+        XCTAssertEqual(HardwareCatalog.chipName(for: "iPhone16,1"), "A17 Pro")
+        XCTAssertEqual(HardwareCatalog.marketingName(for: "iPad16,5"), "iPad Pro 13 英寸 (M4)")
+        XCTAssertNil(HardwareCatalog.marketingName(for: "iPhone99,1"))
+        XCTAssertFalse(HardwareCatalog.isKnown("iPhone99,1"))
+    }
+
+    func testRetryPolicyBacksOffAndCaps() {
+        XCTAssertEqual(RetryPolicy.delay(forAttempt: 1), 0.5, accuracy: 0.001)
+        XCTAssertEqual(RetryPolicy.delay(forAttempt: 2), 1.0, accuracy: 0.001)
+        XCTAssertEqual(RetryPolicy.delay(forAttempt: 3), 2.0, accuracy: 0.001)
+        XCTAssertEqual(RetryPolicy.delay(forAttempt: 9), 4.0, accuracy: 0.001)
+    }
+
+    func testRetryPolicyClassifiesFailures() {
+        XCTAssertTrue(RetryPolicy.shouldRetry(statusCode: 429))
+        XCTAssertTrue(RetryPolicy.shouldRetry(statusCode: 503))
+        XCTAssertFalse(RetryPolicy.shouldRetry(statusCode: 404))
+        XCTAssertFalse(RetryPolicy.shouldRetry(statusCode: 200))
+
+        let timeout = NSError(domain: NSURLErrorDomain, code: NSURLErrorTimedOut)
+        XCTAssertTrue(RetryPolicy.shouldRetry(error: timeout))
+        let cancelled = NSError(domain: NSURLErrorDomain, code: NSURLErrorCancelled)
+        XCTAssertFalse(RetryPolicy.shouldRetry(error: cancelled))
+        XCTAssertFalse(RetryPolicy.shouldRetry(error: CancellationError()))
+        XCTAssertFalse(RetryPolicy.shouldRetry(error: APIError(message: "bad payload")))
+    }
+
+    func testNetworkSnapshotDescribesRestrictions() {
+        let cellular = NetworkSnapshot(status: .online, interface: .cellular, isExpensive: true, isConstrained: false)
+        XCTAssertEqual(cellular.title, "蜂窝网络")
+        XCTAssertEqual(cellular.restrictionNote, "正在使用蜂窝数据")
+
+        let constrained = NetworkSnapshot(status: .online, interface: .wifi, isExpensive: false, isConstrained: true)
+        XCTAssertEqual(constrained.restrictionNote, "低数据模式开启")
+
+        let offline = NetworkSnapshot(status: .offline, interface: nil, isExpensive: false, isConstrained: false)
+        XCTAssertEqual(offline.systemImage, "wifi.slash")
+        XCTAssertFalse(offline.isOnline)
+    }
+
     private func makeFirmware(
         version: String = "27.2",
         build: String = "24B100",
