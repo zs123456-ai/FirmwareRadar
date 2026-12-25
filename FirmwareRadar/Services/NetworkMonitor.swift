@@ -107,7 +107,7 @@ final class NetworkMonitor: ObservableObject {
         snapshot = next
     }
 
-    private static func status(for path: NWPath) -> NetworkSnapshot.Status {
+    private nonisolated static func status(for path: NWPath) -> NetworkSnapshot.Status {
         switch path.status {
         case .satisfied: .online
         case .requiresConnection: .waiting
@@ -116,7 +116,7 @@ final class NetworkMonitor: ObservableObject {
         }
     }
 
-    private static func interface(for path: NWPath) -> NetworkInterface? {
+    private nonisolated static func interface(for path: NWPath) -> NetworkInterface? {
         if path.usesInterfaceType(.wifi) { return .wifi }
         if path.usesInterfaceType(.cellular) { return .cellular }
         if path.usesInterfaceType(.wiredEthernet) { return .wired }
