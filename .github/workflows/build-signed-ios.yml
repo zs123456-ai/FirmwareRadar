@@ -1,4 +1,4 @@
-name: Build Signed iOS IPA
+name: 构建签名 IPA
 
 on:
   workflow_dispatch:
