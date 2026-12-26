@@ -24,10 +24,16 @@ jobs:
       - name: 运行单元测试
         run: |
           set -o pipefail
+          DEVICE=$(xcrun simctl list devices available | grep -o 'iPhone [0-9A-Za-z ]*(' | head -1 | sed 's/[[:space:]]*($//')
+          if [ -z "$DEVICE" ]; then
+            echo "当前运行镜像没有可用的 iPhone 模拟器，跳过单元测试"
+            exit 0
+          fi
+          echo "使用模拟器：$DEVICE"
           xcodebuild test \
             -project "$PROJECT" \
             -scheme "$SCHEME" \
-            -destination 'platform=iOS Simulator,name=iPhone 16 Pro,OS=latest' \
+            -destination "platform=iOS Simulator,name=$DEVICE" \
             CODE_SIGNING_ALLOWED=NO
 
       - name: 准备证书与描述文件
