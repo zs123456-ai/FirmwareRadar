@@ -1,0 +1,61 @@
+name: 构建 Windows 桌面版
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "FirmwareRadarDesktop/**"
+      - ".github/workflows/build-windows.yml"
+
+env:
+  DOTNET_VERSION: "8.0.x"
+
+jobs:
+  build-windows:
+    name: 构建桌面版
+    runs-on: windows-latest
+
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 安装 .NET SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+
+      - name: 显示 SDK 版本
+        run: dotnet --version
+
+      - name: 还原依赖
+        run: dotnet restore FirmwareRadarDesktop/FirmwareRadarDesktop.csproj
+
+      - name: 编译 Release
+        run: dotnet build FirmwareRadarDesktop/FirmwareRadarDesktop.csproj -c Release --no-restore
+
+      - name: 发布单文件程序
+        run: >
+          dotnet publish FirmwareRadarDesktop/FirmwareRadarDesktop.csproj -c Release
+          -r win-x64 --self-contained true
+          -p:PublishSingleFile=true
+          -p:IncludeNativeLibrariesForSelfExtract=true
+          -p:DebugType=None
+          -o publish
+
+      - name: 校验产物
+        shell: pwsh
+        run: |
+          $exe = "publish/FirmwareRadar.exe"
+          if (-not (Test-Path $exe)) { throw "未生成可执行文件" }
+          $size = (Get-Item $exe).Length / 1MB
+          "产物：{0} （{1:N1} MB）" -f $exe, $size
+          if ($size -lt 50) { throw "产物大小异常，可能缺少运行时" }
+
+      - name: 上传桌面版构建
+        uses: actions/upload-artifact@v4
+        with:
+          name: FirmwareRadar-win-x64
+          path: publish/FirmwareRadar.exe
+          if-no-files-found: error
+          retention-days: 30
