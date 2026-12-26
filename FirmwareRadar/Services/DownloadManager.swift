@@ -60,6 +60,32 @@ final class DownloadManager: NSObject, ObservableObject, URLSessionDownloadDeleg
     private let defaults = UserDefaults.standard
     private let itemsKey = "downloads.items"
 
+    /// 进度回调可能每秒触发几十次，节流后再刷新界面，避免列表整体重绘。
+    private var lastProgressTick: [String: Date] = [:]
+    /// 最近 5 秒的字节采样，用于估算实时速度与剩余时间。
+    private var speedSamples: [String: [(date: Date, bytes: Int64)]] = [:]
+
+    /// 该任务当前的下载速度（字节/秒），数据不足时返回 nil。
+    func speed(for id: String) -> Double? {
+        guard let samples = speedSamples[id], let first = samples.first, let last = samples.last, samples.count >= 2 else {
+            return nil
+        }
+        let elapsed = last.date.timeIntervalSince(first.date)
+        guard elapsed >= 0.8 else { return nil }
+        let bytes = last.bytes - first.bytes
+        guard bytes > 0 else { return nil }
+        return Double(bytes) / elapsed
+    }
+
+    private func recordSpeedSample(id: String, bytes: Int64, now: Date) {
+        var samples = speedSamples[id] ?? []
+        samples.append((now, bytes))
+        let cutoff = now.addingTimeInterval(-5)
+        samples.removeAll { $0.date < cutoff }
+        if samples.count > 16 { samples.removeFirst(samples.count - 16) }
+        speedSamples[id] = samples
+    }
+
     static var downloadsDirectory: URL {
         FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("FirmwareRadar", isDirectory: true)
@@ -165,6 +191,8 @@ final class DownloadManager: NSObject, ObservableObject, URLSessionDownloadDeleg
         }
         items.removeAll { $0.id == item.id }
         verificationResults.removeValue(forKey: item.id)
+        lastProgressTick.removeValue(forKey: item.id)
+        speedSamples.removeValue(forKey: item.id)
         persist()
     }
 
@@ -266,6 +294,8 @@ final class DownloadManager: NSObject, ObservableObject, URLSessionDownloadDeleg
             items[index].state = .completed
             items[index].resumeData = nil
             tasks.removeValue(forKey: id)
+            lastProgressTick.removeValue(forKey: id)
+            speedSamples.removeValue(forKey: id)
             persist()
         } catch {
             items[index].state = .failed
@@ -302,6 +332,13 @@ final class DownloadManager: NSObject, ObservableObject, URLSessionDownloadDeleg
         guard let id = downloadTask.taskDescription else { return }
         DispatchQueue.main.async {
             guard let index = self.items.firstIndex(where: { $0.id == id }) else { return }
+            let now = Date()
+            let isFinalChunk = totalBytesExpectedToWrite > 0 && totalBytesWritten >= totalBytesExpectedToWrite
+            if !isFinalChunk, let last = self.lastProgressTick[id], now.timeIntervalSince(last) < 0.25 {
+                return
+            }
+            self.lastProgressTick[id] = now
+            self.recordSpeedSample(id: id, bytes: totalBytesWritten, now: now)
             self.items[index].downloadedBytes = totalBytesWritten
             self.items[index].errorMessage = nil
             if totalBytesExpectedToWrite > 0 {

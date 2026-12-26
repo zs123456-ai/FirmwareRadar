@@ -103,6 +103,7 @@ struct DeviceLibraryView: View {
                     }
                 }
                 .listStyle(.insetGrouped)
+                .scrollDismissesKeyboard(.immediately)
                 .overlay {
                     if model.devices.isEmpty && model.isLoadingCatalog {
                         skeletonList
@@ -292,18 +293,35 @@ struct DeviceDetailView: View {
 
     private var detail: Device? { model.detail(for: device, kind: kind) }
 
-    private var allFirmwares: [Firmware] {
-        (detail?.firmwares ?? []).sorted {
-            VersionNumber($0.displayVersion) > VersionNumber($1.displayVersion)
+    /// 一次遍历完成的派生数据，避免在滚动与展开卡片时重复排序整个固件列表。
+    private struct FirmwareIndex {
+        var sorted: [Firmware] = []
+        var signedCount = 0
+        var latestSigned: Firmware?
+
+        var closedCount: Int { max(sorted.count - signedCount, 0) }
+    }
+
+    private func makeIndex(_ items: [Firmware]?) -> FirmwareIndex {
+        // 先解析一次版本号再排序，避免比较器内反复构造 VersionNumber。
+        let sorted = (items ?? [])
+            .map { (item: $0, version: VersionNumber($0.displayVersion)) }
+            .sorted { $0.version > $1.version }
+            .map(\.item)
+        var signedCount = 0
+        var latestSigned: Firmware?
+        for item in sorted where item.signed {
+            signedCount += 1
+            if latestSigned == nil { latestSigned = item }
         }
+        return FirmwareIndex(sorted: sorted, signedCount: signedCount, latestSigned: latestSigned)
     }
 
-    private var signedCount: Int {
-        allFirmwares.filter(\.signed).count
-    }
+    private func visible(_ index: FirmwareIndex) -> [Firmware] {
+        let keyword = versionSearch
+        if filter == .all && keyword.isEmpty { return index.sorted }
 
-    private var firmware: [Firmware] {
-        allFirmwares.filter { item in
+        return index.sorted.filter { item in
             let matchesFilter: Bool
             switch filter {
             case .signed: matchesFilter = item.signed
@@ -311,23 +329,16 @@ struct DeviceDetailView: View {
             case .all: matchesFilter = true
             }
             return matchesFilter
-            && (versionSearch.isEmpty
-                || item.displayVersion.localizedCaseInsensitiveContains(versionSearch)
-                || item.buildid.localizedCaseInsensitiveContains(versionSearch))
+            && (keyword.isEmpty
+                || item.displayVersion.localizedCaseInsensitiveContains(keyword)
+                || item.buildid.localizedCaseInsensitiveContains(keyword))
         }
     }
-
-    private var latestSigned: Firmware? {
-        allFirmwares.filter(\.signed).max {
-            VersionNumber($0.displayVersion) < VersionNumber($1.displayVersion)
-        }
-    }
-
-    private var groups: [FirmwareGroup] { makeGroups(firmware) }
 
     private func makeGroups(_ items: [Firmware]) -> [FirmwareGroup] {
         var order: [String] = []
         var buckets: [String: [Firmware]] = [:]
+        var signedCounts: [String: Int] = [:]
         for item in items {
             let major = String(item.displayVersion.split(separator: ".").first ?? "其他")
             if buckets[major] == nil {
@@ -335,18 +346,22 @@ struct DeviceDetailView: View {
                 buckets[major] = []
             }
             buckets[major]?.append(item)
+            if item.signed { signedCounts[major, default: 0] += 1 }
         }
         return order.map { major in
             FirmwareGroup(
                 key: major,
                 title: kind == .ipsw ? "iOS \(major)" : "OTA \(major)",
-                items: buckets[major] ?? []
+                items: buckets[major] ?? [],
+                signedCount: signedCounts[major] ?? 0
             )
         }
     }
 
-    private func prepareGroupsIfNeeded() {
-        guard !preparedGroups, !groups.isEmpty else { return }
+    private func prepareGroupsIfNeeded(_ index: FirmwareIndex? = nil) {
+        guard !preparedGroups else { return }
+        let groups = makeGroups(visible(index ?? makeIndex(detail?.firmwares)))
+        guard !groups.isEmpty else { return }
         preparedGroups = true
         var initial = Set(groups.prefix(1).map(\.key))
         initial.formUnion(groups.filter { $0.signedCount > 0 }.map(\.key))
@@ -387,12 +402,13 @@ struct DeviceDetailView: View {
     }
 
     var body: some View {
-        let visibleFirmware = firmware
+        let index = makeIndex(detail?.firmwares)
+        let visibleFirmware = visible(index)
         let groupedFirmware = makeGroups(visibleFirmware)
 
         List {
             Section {
-                header
+                header(index: index)
                     .padding(.vertical, 6)
             }
 
@@ -411,17 +427,17 @@ struct DeviceDetailView: View {
                 }
 
                 horizontalChips {
-                    FilterChip(title: "开放", count: signedCount, isSelected: filter == .signed) {
+                    FilterChip(title: "开放", count: index.signedCount, isSelected: filter == .signed) {
                         withAnimation(.snappy) { filter = .signed }
                     }
                     FilterChip(
                         title: "关闭",
-                        count: max(allFirmwares.count - signedCount, 0),
+                        count: index.closedCount,
                         isSelected: filter == .unsigned
                     ) {
                         withAnimation(.snappy) { filter = .unsigned }
                     }
-                    FilterChip(title: "全部", count: allFirmwares.count, isSelected: filter == .all) {
+                    FilterChip(title: "全部", count: index.sorted.count, isSelected: filter == .all) {
                         withAnimation(.snappy) { filter = .all }
                     }
                 }
@@ -461,7 +477,7 @@ struct DeviceDetailView: View {
                                     device: device,
                                     kind: kind,
                                     firmware: item,
-                                    isLatest: item.id == latestSigned?.id,
+                                    isLatest: item.id == index.latestSigned?.id,
                                     isExpanded: expandedID == item.id,
                                     onToggle: { expandedID = expandedID == item.id ? nil : item.id }
                                 )
@@ -483,6 +499,7 @@ struct DeviceDetailView: View {
             }
         }
         .listStyle(.insetGrouped)
+        .scrollDismissesKeyboard(.immediately)
         .navigationTitle(device.name)
         .navigationBarTitleDisplayMode(.inline)
         .searchable(
@@ -503,7 +520,7 @@ struct DeviceDetailView: View {
 
                 Menu {
                     Button("展开全部") {
-                        withAnimation(.snappy) { expandedGroups = Set(groups.map(\.key)) }
+                        withAnimation(.snappy) { expandedGroups = Set(groupedFirmware.map(\.key)) }
                     }
                     Button("收起全部") {
                         withAnimation(.snappy) { expandedGroups.removeAll() }
@@ -530,7 +547,7 @@ struct DeviceDetailView: View {
             await model.loadDevice(device, kind: kind)
             prepareGroupsIfNeeded()
         }
-        .onChange(of: firmware.count) { _, _ in prepareGroupsIfNeeded() }
+        .onChange(of: index.sorted.count) { _, _ in prepareGroupsIfNeeded() }
         .refreshable { await model.loadDevice(device, kind: kind, force: true) }
     }
 
@@ -543,7 +560,7 @@ struct DeviceDetailView: View {
         }
     }
 
-    private var header: some View {
+    private func header(index: FirmwareIndex) -> some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 14) {
                 DeviceSymbol(category: device.category, size: 60)
@@ -567,7 +584,7 @@ struct DeviceDetailView: View {
                 Spacer(minLength: 0)
             }
 
-            if let latestSigned {
+            if let latestSigned = index.latestSigned {
                 HStack(spacing: 12) {
                     VStack(alignment: .leading, spacing: 3) {
                         Text("最新开放签名")
@@ -618,9 +635,9 @@ private struct FirmwareGroup: Identifiable {
     let key: String
     let title: String
     let items: [Firmware]
+    let signedCount: Int
 
     var id: String { key }
-    var signedCount: Int { items.filter(\.signed).count }
 }
 
 private struct FirmwareCard: View {
@@ -637,8 +654,60 @@ private struct FirmwareCard: View {
         ComparedFirmware(deviceID: device.identifier, deviceName: device.name, kind: kind, firmware: firmware)
     }
 
+    /// 该固件在本机的下载状态，用于把「下载」按钮变成进度或已下载提示。
+    private var downloadItem: DownloadItem? {
+        let expectedID = "\(kind.rawValue)|\(firmware.id)"
+        return downloads.items.first { $0.id == expectedID }
+    }
+
+    @ViewBuilder
+    private func downloadAction(_ item: DownloadItem?) -> some View {
+        if let item {
+            switch item.state {
+            case .completed:
+                Label("已下载", systemImage: "checkmark.circle.fill")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.green)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 6)
+                    .background(.green.opacity(0.12), in: Capsule())
+            case .downloading:
+                Button {
+                    downloads.pause(item)
+                } label: {
+                    Label("下载中 \(Int((item.progress * 100).rounded()))%", systemImage: "pause.circle")
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+                .tint(.blue)
+            case .paused, .failed:
+                Button {
+                    Haptics.tap()
+                    downloads.resume(item)
+                } label: {
+                    Label("继续下载", systemImage: "play.circle")
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+                .tint(.orange)
+            }
+        } else {
+            Button {
+                Haptics.tap()
+                downloads.start(deviceName: device.name, kind: kind, firmware: firmware)
+            } label: {
+                Label("下载", systemImage: "arrow.down.circle")
+            }
+            .buttonStyle(.borderedProminent)
+            .controlSize(.small)
+        }
+    }
+
     var body: some View {
-        HStack(alignment: .top, spacing: 10) {
+        let isCompared = model.isCompared(comparisonItem)
+        let download = downloadItem
+
+        return HStack(alignment: .top, spacing: 10) {
             RoundedRectangle(cornerRadius: 2, style: .continuous)
                 .fill(firmware.signed ? Color.green : Color.secondary.opacity(0.3))
                 .frame(width: 3)
@@ -682,26 +751,20 @@ private struct FirmwareCard: View {
                 .buttonStyle(.plain)
 
                 HStack(spacing: 8) {
-                    Button {
-                        Haptics.tap()
-                        downloads.start(deviceName: device.name, kind: kind, firmware: firmware)
-                    } label: {
-                        Label("下载", systemImage: "arrow.down.circle")
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.small)
+                    downloadAction(download)
 
                     Button {
+                        Haptics.tap()
                         model.toggleComparison(comparisonItem)
                     } label: {
                         Label(
-                            model.isCompared(comparisonItem) ? "已对比" : "对比",
-                            systemImage: model.isCompared(comparisonItem) ? "checkmark" : "rectangle.split.3x1"
+                            isCompared ? "已对比" : "对比",
+                            systemImage: isCompared ? "checkmark" : "rectangle.split.3x1"
                         )
                     }
                     .buttonStyle(.bordered)
                     .controlSize(.small)
-                    .tint(model.isCompared(comparisonItem) ? .green : .accentColor)
+                    .tint(isCompared ? .green : .accentColor)
 
                     Link(destination: firmware.url) {
                         Label("Safari", systemImage: "safari")

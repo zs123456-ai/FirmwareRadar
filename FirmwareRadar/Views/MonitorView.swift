@@ -159,7 +159,7 @@ private struct WatchedRow: View {
                 Text(watched.id)
                     .font(.caption2.monospaced())
                     .foregroundStyle(.secondary)
-                Text(watched.lastChecked.map { "上次检查：\($0.preciseDate)" } ?? "等待建立基线")
+                Text(watched.lastChecked.map { "上次检查：\($0.formatted(.relative(presentation: .named)))" } ?? "等待建立基线")
                     .font(.caption2)
                     .foregroundStyle(.secondary)
             }

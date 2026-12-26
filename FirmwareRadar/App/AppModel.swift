@@ -278,30 +278,56 @@ final class AppModel: ObservableObject {
         defer { isMonitoring = false }
 
         let targets = watched
+        let kinds = FirmwareKind.allCases.filter { $0 == .ipsw || monitorOTA }
+        let jobs: [(id: String, kind: FirmwareKind)] = targets.flatMap { target in
+            kinds.map { (target.id, $0) }
+        }
+        guard !jobs.isEmpty else { return }
+
+        // 逐台串行等待会让多台收藏的检查时间线性增长，改为分批并发拉取。
+        let client = self.client
+        let batchSize = 4
+        var fetched: [String: Device] = [:]
+        fetched.reserveCapacity(jobs.count)
+
+        var cursor = 0
+        while cursor < jobs.count {
+            if Task.isCancelled { break }
+            let batch = Array(jobs[cursor..<min(cursor + batchSize, jobs.count)])
+            cursor += batch.count
+            await withTaskGroup(of: (String, FirmwareKind, Device?).self) { group in
+                for job in batch {
+                    group.addTask {
+                        let device = try? await client.device(job.id, kind: job.kind)
+                        return (job.id, job.kind, device)
+                    }
+                }
+                for await (id, kind, device) in group {
+                    if let device { fetched[Self.detailKey(id, kind: kind)] = device }
+                }
+            }
+        }
+
+        let sourcesByID = Dictionary(devices.map { ($0.id, $0.sources) }, uniquingKeysWith: { first, _ in first })
         var collected: [SigningEvent] = []
         var failedRequests = 0
 
-        for target in targets {
-            if Task.isCancelled { break }
-            for kind in FirmwareKind.allCases where kind == .ipsw || monitorOTA {
-                if Task.isCancelled { break }
-                do {
-                    var fresh = try await client.device(target.id, kind: kind)
-                    fresh.sources = devices.first { $0.id == target.id }?.sources
-                    details[Self.detailKey(target.id, kind: kind)] = fresh
-                    detailDates[Self.detailKey(target.id, kind: kind)] = .now
-                    await cache.saveDevice(fresh, kind: kind)
-
-                    guard let index = watched.firstIndex(where: { $0.id == target.id }) else { continue }
-                    let previous = watched[index].states
-                    let changes = SigningTracker.events(previous: previous, device: fresh, kind: kind)
-                    watched[index].states = SigningTracker.mergedStates(previous: previous, device: fresh, kind: kind)
-                    watched[index].lastChecked = .now
-                    collected.append(contentsOf: changes)
-                } catch {
-                    failedRequests += 1
-                }
+        for job in jobs {
+            let key = Self.detailKey(job.id, kind: job.kind)
+            guard var fresh = fetched[key] else {
+                failedRequests += 1
+                continue
             }
+            fresh.sources = sourcesByID[job.id] ?? fresh.sources
+            details[key] = fresh
+            detailDates[key] = .now
+            await cache.saveDevice(fresh, kind: job.kind)
+
+            guard let index = watched.firstIndex(where: { $0.id == job.id }) else { continue }
+            let previous = watched[index].states
+            collected.append(contentsOf: SigningTracker.events(previous: previous, device: fresh, kind: job.kind))
+            watched[index].states = SigningTracker.mergedStates(previous: previous, device: fresh, kind: job.kind)
+            watched[index].lastChecked = .now
         }
 
         if !collected.isEmpty {
@@ -353,9 +379,12 @@ final class AppModel: ObservableObject {
     }
 
     private func sorted(_ devices: [Device]) -> [Device] {
-        devices.sorted { left, right in
-            let leftWatched = isWatched(left)
-            if leftWatched != isWatched(right) { return leftWatched }
+        // 目录可能包含上千台设备，比较器内部逐次扫描 watched 会放大到平方级开销，先转成集合。
+        let watchedIDs = Set(watched.map(\.id))
+        return devices.sorted { left, right in
+            let leftWatched = watchedIDs.contains(left.identifier)
+            let rightWatched = watchedIDs.contains(right.identifier)
+            if leftWatched != rightWatched { return leftWatched }
             if left.category != right.category { return left.category.rawValue < right.category.rawValue }
             return left.name.localizedStandardCompare(right.name) == .orderedAscending
         }

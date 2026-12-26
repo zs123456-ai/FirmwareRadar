@@ -188,6 +188,20 @@ private struct DownloadRow: View {
         Self.byteFormatter.string(fromByteCount: bytes)
     }
 
+    private func formattedSpeed(_ bytesPerSecond: Double) -> String {
+        guard bytesPerSecond > 0 else { return "—" }
+        return Self.byteFormatter.string(fromByteCount: Int64(bytesPerSecond))
+    }
+
+    private func remainingText(speed: Double) -> String {
+        let remaining = max(0, item.expectedBytes - item.downloadedBytes)
+        guard speed > 1_024, remaining > 0 else { return "估算中" }
+        let seconds = Double(remaining) / speed
+        if seconds < 60 { return "剩余不到 1 分钟" }
+        if seconds < 3_600 { return "剩余约 \(Int((seconds / 60).rounded())) 分钟" }
+        return "剩余约 \(String(format: "%.1f", seconds / 3_600)) 小时"
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .top, spacing: 12) {
@@ -221,6 +235,17 @@ private struct DownloadRow: View {
                 }
                 .font(.caption)
                 .foregroundStyle(.secondary)
+
+                if item.state == .downloading, let speed = downloads.speed(for: item.id) {
+                    HStack {
+                        Label("\(formattedSpeed(speed)) / 秒", systemImage: "speedometer")
+                        Spacer()
+                        Text(remainingText(speed: speed))
+                    }
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                    .monospacedDigit()
+                }
             }
 
             if let error = item.errorMessage {
