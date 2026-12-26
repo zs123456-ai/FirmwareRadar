@@ -2,6 +2,19 @@
 
 一款原生 iOS / iPadOS 固件查询与签名监控工具，独立设计，不隶属于 Apple 或 IPSW.me。
 
+[![最新版本](https://img.shields.io/github/v/release/zs123456-ai/FirmwareRadar?label=%E6%9C%80%E6%96%B0%E7%89%88%E6%9C%AC&color=6366f1)](https://github.com/zs123456-ai/FirmwareRadar/releases/latest)
+[![许可证](https://img.shields.io/github/license/zs123456-ai/FirmwareRadar?label=%E8%AE%B8%E5%8F%AF%E8%AF%81&color=22c55e)](LICENSE)
+[![平台](https://img.shields.io/badge/%E5%B9%B3%E5%8F%B0-iOS%2017%2B%20%7C%20Windows-0ea5e9)](#系统要求)
+
+## 下载
+
+| 版本 | 说明 | 链接 |
+|---|---|---|
+| iOS / iPadOS | 未签名 IPA，需自签后安装 | [下载最新 IPA](https://github.com/zs123456-ai/FirmwareRadar/releases/latest) |
+| Windows | 单文件绿色版，双击运行 | [Actions 产物](https://github.com/zs123456-ai/FirmwareRadar/actions/workflows/build-windows.yml) |
+
+> IPA 未做代码签名，请使用 Sideloadly 或 AltStore 配合自己的 Apple ID 自签，有效期 7 天。签名证书与描述文件不入库，构建所需的 Secrets 由仓库所有者自行配置。
+
 ## 功能
 
 - **设备库**：收录 iPhone、iPad、Watch、Apple TV、HomePod、Vision 等设备的 IPSW 与 OTA 双目录，支持分类浏览、搜索与签名筛选。

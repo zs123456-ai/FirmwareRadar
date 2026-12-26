@@ -78,8 +78,9 @@ struct DashboardView: View {
                         .tracking(1.6)
                         .opacity(0.9)
                     Text("每一次签名变化，\n都不错过。")
-                        .font(.system(size: 28, weight: .bold, design: .rounded))
+                        .font(.system(.title, design: .rounded).weight(.bold))
                         .lineSpacing(3)
+                        .minimumScaleFactor(0.8)
                     Text(model.lastUpdated.map { "数据更新于 \($0.preciseDate)" } ?? "正在准备固件数据…")
                         .font(.caption)
                         .opacity(0.85)
@@ -113,6 +114,7 @@ struct DashboardView: View {
                 )
         }
         .shadow(color: .black.opacity(0.12), radius: 18, y: 8)
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         .accessibilityElement(children: .combine)
     }
 

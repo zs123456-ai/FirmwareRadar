@@ -67,6 +67,8 @@ struct DeviceLibraryView: View {
     }
 
     var body: some View {
+        let results = filtered
+
         NavigationStack {
             VStack(spacing: 0) {
                 filterBar
@@ -82,7 +84,7 @@ struct DeviceLibraryView: View {
                     }
 
                     Section {
-                        ForEach(filtered) { device in
+                        ForEach(results) { device in
                             DeviceRow(device: device)
                                 .swipeActions(edge: .leading, allowsFullSwipe: true) {
                                     Button {
@@ -97,7 +99,7 @@ struct DeviceLibraryView: View {
                                 }
                         }
                     } footer: {
-                        Text("\(filtered.count) 台设备 · 左右滑动可快速加入或取消监控")
+                        Text("\(results.count) 台设备 · 左右滑动可快速加入或取消监控")
                     }
                 }
                 .listStyle(.insetGrouped)
@@ -116,7 +118,7 @@ struct DeviceLibraryView: View {
                             }
                             .buttonStyle(.borderedProminent)
                         }
-                    } else if filtered.isEmpty && !model.devices.isEmpty {
+                    } else if results.isEmpty && !model.devices.isEmpty {
                         ContentUnavailableView.search(text: debouncedSearch)
                     }
                 }
