@@ -59,25 +59,39 @@ struct StatCard: View {
 
 struct OfflineBanner: View {
     let date: Date?
+    var onRetry: (() -> Void)?
 
     var body: some View {
-        Label {
-            VStack(alignment: .leading, spacing: 2) {
-                Text("正在使用离线数据")
-                if let date {
-                    Text("缓存于 \(date.preciseDate)")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+        Button {
+            onRetry?()
+        } label: {
+            HStack(spacing: 10) {
+                Label {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("正在使用离线数据")
+                        if let date {
+                            Text("缓存于 \(date.preciseDate)")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                } icon: {
+                    Image(systemName: "wifi.slash")
+                }
+                Spacer(minLength: 8)
+                if onRetry != nil {
+                    Text("重试")
+                        .font(.caption.weight(.semibold))
                 }
             }
-        } icon: {
-            Image(systemName: "wifi.slash")
+            .font(.subheadline.weight(.medium))
+            .foregroundStyle(.orange)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding()
+            .background(Color.orange.opacity(0.1), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
         }
-        .font(.subheadline.weight(.medium))
-        .foregroundStyle(.orange)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding()
-        .background(Color.orange.opacity(0.1), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .buttonStyle(.plain)
+        .disabled(onRetry == nil)
     }
 }
 
@@ -104,6 +118,7 @@ struct DetailLine: View {
             if copyable {
                 Button {
                     UIPasteboard.general.string = value
+                    Haptics.success()
                 } label: {
                     Image(systemName: "doc.on.doc")
                 }
@@ -138,6 +153,86 @@ enum Layout {
     static let cardRadius: CGFloat = 20
     static let innerRadius: CGFloat = 14
     static let pageSpacing: CGFloat = 20
+}
+
+/// 轻量触感反馈。
+enum Haptics {
+    static func tap() {
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+    }
+
+    static func success() {
+        UINotificationFeedbackGenerator().notificationOccurred(.success)
+    }
+}
+
+/// 骨架占位块，用于加载中的列表与卡片，替代纯转圈提示。
+struct SkeletonBlock: View {
+    var cornerRadius: CGFloat = 8
+
+    var body: some View {
+        RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+            .fill(Color.primary.opacity(0.08))
+            .overlay {
+                LinearGradient(
+                    colors: [.white.opacity(0), .white.opacity(0.16), .white.opacity(0)],
+                    startPoint: .leading,
+                    endPoint: .trailing
+                )
+                .mask(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+            }
+    }
+}
+
+/// 设备列表的骨架行。
+struct SkeletonDeviceRow: View {
+    var body: some View {
+        HStack(spacing: 12) {
+            SkeletonBlock(cornerRadius: 12)
+                .frame(width: 44, height: 44)
+            VStack(alignment: .leading, spacing: 7) {
+                SkeletonBlock(cornerRadius: 5)
+                    .frame(height: 13)
+                    .frame(maxWidth: 150)
+                SkeletonBlock(cornerRadius: 4)
+                    .frame(height: 10)
+                    .frame(maxWidth: 110)
+                SkeletonBlock(cornerRadius: 4)
+                    .frame(height: 10)
+                    .frame(maxWidth: 70)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.vertical, 4)
+        .accessibilityHidden(true)
+    }
+}
+
+/// 固件卡片的骨架行。
+struct SkeletonFirmwareCard: View {
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 10) {
+                SkeletonBlock(cornerRadius: 5)
+                    .frame(width: 72, height: 18)
+                SkeletonBlock(cornerRadius: 8)
+                    .frame(width: 44, height: 16)
+                Spacer()
+                SkeletonBlock(cornerRadius: 9)
+                    .frame(width: 62, height: 18)
+            }
+            SkeletonBlock(cornerRadius: 4)
+                .frame(height: 11)
+                .frame(maxWidth: 200)
+            HStack(spacing: 8) {
+                SkeletonBlock(cornerRadius: 8).frame(width: 64, height: 26)
+                SkeletonBlock(cornerRadius: 8).frame(width: 56, height: 26)
+                SkeletonBlock(cornerRadius: 8).frame(width: 60, height: 26)
+            }
+        }
+        .padding(.vertical, 8)
+        .accessibilityHidden(true)
+    }
 }
 
 /// 液态玻璃底层：材质模糊 + 顶部高光 + 渐变描边，兼容 iOS 17 起。
@@ -242,7 +337,10 @@ struct FilterChip: View {
     let action: () -> Void
 
     var body: some View {
-        Button(action: action) {
+        Button {
+            Haptics.tap()
+            action()
+        } label: {
             HStack(spacing: 5) {
                 if let systemImage {
                     Image(systemName: systemImage)

@@ -178,6 +178,16 @@ private struct DownloadRow: View {
     let result: VerificationResult?
     let onShare: () -> Void
 
+    private static let byteFormatter: ByteCountFormatter = {
+        let formatter = ByteCountFormatter()
+        formatter.countStyle = .file
+        return formatter
+    }()
+
+    private func formatted(_ bytes: Int64) -> String {
+        Self.byteFormatter.string(fromByteCount: bytes)
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .top, spacing: 12) {
@@ -203,7 +213,7 @@ private struct DownloadRow: View {
                 ProgressView(value: item.progress)
                     .tint(item.state == .paused ? .secondary : .accentColor)
                 HStack {
-                    Text("\(ByteCountFormatter.string(fromByteCount: item.downloadedBytes, countStyle: .file)) / \(ByteCountFormatter.string(fromByteCount: item.expectedBytes, countStyle: .file))")
+                    Text("\(formatted(item.downloadedBytes)) / \(formatted(item.expectedBytes))")
                     Spacer()
                     Text("\(Int(item.progress * 100))%")
                         .monospacedDigit()

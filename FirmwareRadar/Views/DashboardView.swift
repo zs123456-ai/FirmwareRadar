@@ -15,7 +15,9 @@ struct DashboardView: View {
                     hero
                     NotificationPromptCard()
                     if model.isOffline {
-                        OfflineBanner(date: model.lastUpdated)
+                        OfflineBanner(date: model.lastUpdated) {
+                            Task { await model.loadDevices(force: true) }
+                        }
                     }
                     networkBanner
                     hardwareSection

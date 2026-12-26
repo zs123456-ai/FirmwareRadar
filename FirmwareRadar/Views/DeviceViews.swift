@@ -29,6 +29,7 @@ private enum DeviceSort: String, CaseIterable, Identifiable {
 struct DeviceLibraryView: View {
     @EnvironmentObject private var model: AppModel
     @State private var search = ""
+    @State private var debouncedSearch = ""
     @State private var category = DeviceCategory.all
     @State private var sort = DeviceSort.name
     @State private var watchedOnly = false
@@ -40,12 +41,14 @@ struct DeviceLibraryView: View {
     }
 
     private var filtered: [Device] {
+        let watchedIDs = Set(model.watched.map(\.id))
+        let keyword = debouncedSearch
         let base = model.devices.filter { device in
             (category == .all || device.category == category)
-            && (!watchedOnly || model.isWatched(device))
-            && (search.isEmpty
-                || device.name.localizedCaseInsensitiveContains(search)
-                || device.identifier.localizedCaseInsensitiveContains(search))
+            && (!watchedOnly || watchedIDs.contains(device.identifier))
+            && (keyword.isEmpty
+                || device.name.localizedCaseInsensitiveContains(keyword)
+                || device.identifier.localizedCaseInsensitiveContains(keyword))
         }
 
         switch sort {
@@ -55,8 +58,8 @@ struct DeviceLibraryView: View {
             return base.sorted { $0.identifier.localizedStandardCompare($1.identifier) == .orderedAscending }
         case .watched:
             return base.sorted { lhs, rhs in
-                let left = model.isWatched(lhs)
-                let right = model.isWatched(rhs)
+                let left = watchedIDs.contains(lhs.identifier)
+                let right = watchedIDs.contains(rhs.identifier)
                 if left != right { return left }
                 return lhs.name.localizedStandardCompare(rhs.name) == .orderedAscending
             }
@@ -71,7 +74,10 @@ struct DeviceLibraryView: View {
                 List {
                     if model.isOffline {
                         Section {
-                            OfflineBanner(date: model.lastUpdated).listRowInsets(EdgeInsets())
+                            OfflineBanner(date: model.lastUpdated) {
+                                Task { await model.loadDevices(force: true) }
+                            }
+                            .listRowInsets(EdgeInsets())
                         }
                     }
 
@@ -97,9 +103,21 @@ struct DeviceLibraryView: View {
                 .listStyle(.insetGrouped)
                 .overlay {
                     if model.devices.isEmpty && model.isLoadingCatalog {
-                        ProgressView("正在载入设备目录…")
+                        skeletonList
+                    } else if model.devices.isEmpty {
+                        ContentUnavailableView {
+                            Label("暂时无法载入设备目录", systemImage: "wifi.exclamationmark")
+                        } description: {
+                            Text("检查网络连接后重试，已有缓存时仍可离线浏览。")
+                        } actions: {
+                            Button("重试") {
+                                Haptics.tap()
+                                Task { await model.loadDevices(force: true) }
+                            }
+                            .buttonStyle(.borderedProminent)
+                        }
                     } else if filtered.isEmpty && !model.devices.isEmpty {
-                        ContentUnavailableView.search(text: search)
+                        ContentUnavailableView.search(text: debouncedSearch)
                     }
                 }
             }
@@ -121,12 +139,32 @@ struct DeviceLibraryView: View {
                 }
             }
             .task { await model.bootstrap() }
+            .task(id: search) {
+                if search.isEmpty {
+                    debouncedSearch = ""
+                    return
+                }
+                try? await Task.sleep(nanoseconds: 220_000_000)
+                if !Task.isCancelled { debouncedSearch = search }
+            }
             .refreshable { await model.loadDevices(force: true) }
         }
     }
 
-    private var filterBar: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
+    private var skeletonList: some View {
+        List {
+            Section {
+                ForEach(0..<7, id: \.self) { _ in
+                    SkeletonDeviceRow()
+                }
+            }
+        }
+        .listStyle(.insetGrouped)
+        .allowsHitTesting(false)
+        .transition(.opacity)
+    }
+
+    private var filterBar: some View {        ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
                 FilterChip(
                     title: "我的监控",
@@ -197,6 +235,7 @@ private struct DeviceRow: View {
             }
 
             Button {
+                Haptics.tap()
                 withAnimation(.snappy) { model.toggleWatch(device) }
             } label: {
                 Image(systemName: isWatched ? "star.fill" : "star")
@@ -386,10 +425,8 @@ struct DeviceDetailView: View {
 
             if model.isLoading(device, kind: kind) && detail == nil {
                 Section {
-                    HStack {
-                        Spacer()
-                        ProgressView("正在读取固件…")
-                        Spacer()
+                    ForEach(0..<3, id: \.self) { _ in
+                        SkeletonFirmwareCard()
                     }
                 }
             } else if detail == nil {
@@ -449,7 +486,8 @@ struct DeviceDetailView: View {
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
                 Button {
-                    model.toggleWatch(device)
+                    Haptics.tap()
+                    withAnimation(.snappy) { model.toggleWatch(device) }
                 } label: {
                     Image(systemName: model.isWatched(device) ? "star.fill" : "star")
                         .foregroundStyle(model.isWatched(device) ? .yellow : .accentColor)
@@ -638,6 +676,7 @@ private struct FirmwareCard: View {
 
                 HStack(spacing: 8) {
                     Button {
+                        Haptics.tap()
                         downloads.start(deviceName: device.name, kind: kind, firmware: firmware)
                     } label: {
                         Label("下载", systemImage: "arrow.down.circle")
