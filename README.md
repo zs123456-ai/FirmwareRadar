@@ -19,6 +19,28 @@
 - iOS / iPadOS 17.0 及以上
 - iPhone 与 iPad 通用
 
+## Windows 桌面版（.NET 8 + WPF）
+
+`FirmwareRadarDesktop/` 是独立的 Windows 客户端，与 iOS 工程共享同一套 IPSW.me 数据来源，界面与功能对齐，无需安装运行时即可运行。
+
+- **设备库**：IPSW 与 OTA 目录合并，支持分类筛选、关键词搜索、仅显示开放签名的设备
+- **固件详情**：版本、Build、签名状态、大小、发布日期、SHA-256，可下载或复制官方链接
+- **签名监控**：收藏设备建立基线，对比前后签名状态，区分重新开放、停止签名与新增签名版本
+- **下载中心**：断点续传、实时进度与速度、暂停与继续、下载完成后自动校验 SHA-256
+- **本机信息**：Windows 版本与 Build、CPU 型号与核心数、内存、系统盘占用、网络链路类型
+- **导出**：按设备导出 CSV（含 BOM）与 JSON
+
+```bash
+# 编译
+dotnet build FirmwareRadarDesktop/FirmwareRadarDesktop.csproj -c Release
+
+# 发布单文件可执行程序
+dotnet publish FirmwareRadarDesktop/FirmwareRadarDesktop.csproj -c Release \
+  -r win-x64 --self-contained true -p:PublishSingleFile=true
+```
+
+运行数据保存在 `%LOCALAPPDATA%\FirmwareRadar`，下载文件位于其 `downloads` 子目录，异常日志写入 `error.log`。
+
 ## 构建
 
 工程为 SwiftUI + Xcode 项目，无第三方依赖。

@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>FirmwareRadar</AssemblyName>
+    <RootNamespace>FirmwareRadar</RootNamespace>
+    <Version>1.0.0</Version>
+    <Company>Firmware Radar</Company>
+    <Product>固件雷达</Product>
+    <AssemblyTitle>固件雷达</AssemblyTitle>
+    <ApplicationIcon></ApplicationIcon>
+    <SatelliteResourceLanguages>zh-Hans</SatelliteResourceLanguages>
+  </PropertyGroup>
+
+</Project>

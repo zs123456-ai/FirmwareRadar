@@ -7,3 +7,10 @@ xcuserdata/
 *.p12
 *.mobileprovision
 *.zip
+
+# Windows 桌面版构建产物
+FirmwareRadarDesktop/bin/
+FirmwareRadarDesktop/obj/
+FirmwareRadarDesktop/publish/
+FirmwareRadarDesktop/out-console/
+*.user
