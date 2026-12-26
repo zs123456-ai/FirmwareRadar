@@ -14,6 +14,7 @@ struct DashboardView: View {
                 LazyVStack(alignment: .leading, spacing: Layout.pageSpacing) {
                     hero
                     NotificationPromptCard()
+                    quickActions
                     if model.isOffline {
                         OfflineBanner(date: model.lastUpdated) {
                             Task { await model.loadDevices(force: true) }
@@ -26,7 +27,8 @@ struct DashboardView: View {
                     safetyNote
                 }
                 .padding(.horizontal, 16)
-                .padding(.vertical, 18)
+                .padding(.top, 18)
+                .padding(.bottom, 28)
             }
             .background(Color(.systemGroupedBackground))
             .navigationTitle("概览")
@@ -131,6 +133,39 @@ struct DashboardView: View {
         Rectangle()
             .fill(.white.opacity(0.22))
             .frame(width: 1, height: 26)
+    }
+
+    // MARK: - 快捷操作
+
+    private var quickActions: some View {
+        HStack(spacing: 10) {
+            Button {
+                Haptics.tap()
+                Task { await model.loadDevices(force: true) }
+            } label: {
+                Label("更新目录", systemImage: "arrow.triangle.2.circlepath")
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.bordered)
+            .disabled(model.isLoadingCatalog)
+
+            Button {
+                Haptics.tap()
+                Task { await model.refreshWatched(notify: false) }
+            } label: {
+                if model.isMonitoring {
+                    ProgressView()
+                        .frame(maxWidth: .infinity)
+                } else {
+                    Label("检查签名", systemImage: "checkmark.seal")
+                        .frame(maxWidth: .infinity)
+                }
+            }
+            .buttonStyle(.borderedProminent)
+            .disabled(model.watched.isEmpty || model.isMonitoring)
+        }
+        .controlSize(.large)
+        .font(.subheadline)
     }
 
     // MARK: - 网络提示

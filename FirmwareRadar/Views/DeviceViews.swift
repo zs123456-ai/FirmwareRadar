@@ -321,10 +321,12 @@ struct DeviceDetailView: View {
         }
     }
 
-    private var groups: [FirmwareGroup] {
+    private var groups: [FirmwareGroup] { makeGroups(firmware) }
+
+    private func makeGroups(_ items: [Firmware]) -> [FirmwareGroup] {
         var order: [String] = []
         var buckets: [String: [Firmware]] = [:]
-        for item in firmware {
+        for item in items {
             let major = String(item.displayVersion.split(separator: ".").first ?? "其他")
             if buckets[major] == nil {
                 order.append(major)
@@ -383,6 +385,9 @@ struct DeviceDetailView: View {
     }
 
     var body: some View {
+        let visibleFirmware = firmware
+        let groupedFirmware = makeGroups(visibleFirmware)
+
         List {
             Section {
                 header
@@ -437,7 +442,7 @@ struct DeviceDetailView: View {
                         description: Text("下拉重试，或切换到其他固件类型。")
                     )
                 }
-            } else if firmware.isEmpty {
+            } else if visibleFirmware.isEmpty {
                 Section {
                     ContentUnavailableView(
                         "没有匹配的版本",
@@ -447,7 +452,7 @@ struct DeviceDetailView: View {
                 }
             } else {
                 Section {
-                    ForEach(groups) { group in
+                    ForEach(groupedFirmware) { group in
                         DisclosureGroup(isExpanded: expansionBinding(group.key)) {
                             ForEach(group.items) { item in
                                 FirmwareCard(
@@ -464,7 +469,7 @@ struct DeviceDetailView: View {
                         }
                     }
                 } header: {
-                    Text("\(firmware.count) 个版本 · \(groups.count) 个大版本")
+                    Text("\(visibleFirmware.count) 个版本 · \(groupedFirmware.count) 个大版本")
                 } footer: {
                     VStack(alignment: .leading, spacing: 8) {
                         if let date = model.detailDate(for: device, kind: kind) {

@@ -285,6 +285,7 @@ struct CardSurface: ViewModifier {
             .padding(padding)
             .background { GlassLayer() }
             .clipShape(RoundedRectangle(cornerRadius: Layout.cardRadius, style: .continuous))
+            .compositingGroup()
             .shadow(color: .black.opacity(0.10), radius: 16, y: 6)
     }
 }
