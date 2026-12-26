@@ -3,24 +3,27 @@ import SwiftUI
 struct DashboardView: View {
     @EnvironmentObject private var model: AppModel
 
-    private let columns = [GridItem(.flexible()), GridItem(.flexible())]
+    private let columns = [
+        GridItem(.flexible(), spacing: 10),
+        GridItem(.flexible(), spacing: 10)
+    ]
 
     var body: some View {
         NavigationStack {
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: 22) {
+                LazyVStack(alignment: .leading, spacing: Layout.pageSpacing) {
                     hero
                     if model.isOffline {
                         OfflineBanner(date: model.lastUpdated)
                     }
                     networkBanner
                     hardwareSection
-                    statistics
                     watchedSection
                     recentEvents
                     safetyNote
                 }
-                .padding()
+                .padding(.horizontal, 16)
+                .padding(.vertical, 18)
             }
             .background(Color(.systemGroupedBackground))
             .navigationTitle("概览")
@@ -44,28 +47,79 @@ struct DashboardView: View {
         }
     }
 
+    // MARK: - 顶部主视觉
+
     private var hero: some View {
-        ZStack(alignment: .bottomTrailing) {
-            LinearGradient(colors: [.indigo, .blue, .cyan], startPoint: .topLeading, endPoint: .bottomTrailing)
-            Circle().fill(.white.opacity(0.12)).frame(width: 180).offset(x: -12, y: 40)
-            Circle().stroke(.white.opacity(0.18), lineWidth: 22).frame(width: 120).offset(x: -35, y: 25)
-            VStack(alignment: .leading, spacing: 10) {
-                Label("FIRMWARE RADAR", systemImage: "dot.radiowaves.left.and.right")
-                    .font(.caption.weight(.bold))
-                    .tracking(1.4)
-                Text("每一次签名变化，\n都不错过。")
-                    .font(.system(size: 30, weight: .bold, design: .rounded))
-                Text(model.lastUpdated.map { "数据更新于 \($0.preciseDate)" } ?? "正在准备固件数据…")
-                    .font(.caption)
-                    .opacity(0.82)
+        ZStack(alignment: .topTrailing) {
+            LinearGradient(
+                colors: [Color(red: 0.28, green: 0.26, blue: 0.86), .blue, .cyan],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
+
+            Circle()
+                .fill(.white.opacity(0.10))
+                .frame(width: 220)
+                .offset(x: 80, y: -90)
+            Circle()
+                .stroke(.white.opacity(0.14), lineWidth: 22)
+                .frame(width: 150)
+                .offset(x: -30, y: 70)
+
+            VStack(alignment: .leading, spacing: 18) {
+                VStack(alignment: .leading, spacing: 9) {
+                    Label("FIRMWARE RADAR", systemImage: "dot.radiowaves.left.and.right")
+                        .font(.caption2.weight(.bold))
+                        .tracking(1.6)
+                        .opacity(0.9)
+                    Text("每一次签名变化，\n都不错过。")
+                        .font(.system(size: 28, weight: .bold, design: .rounded))
+                        .lineSpacing(3)
+                    Text(model.lastUpdated.map { "数据更新于 \($0.preciseDate)" } ?? "正在准备固件数据…")
+                        .font(.caption)
+                        .opacity(0.85)
+                }
+
+                HStack(spacing: 0) {
+                    heroMetric("\(model.devices.count)", title: "收录设备")
+                    heroDivider
+                    heroMetric("\(model.watched.count)", title: "签名监控")
+                    heroDivider
+                    heroMetric("\(model.events.count)", title: "变化记录")
+                }
+                .padding(.horizontal, 14)
+                .padding(.vertical, 12)
+                .background(.white.opacity(0.14), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
             }
             .foregroundStyle(.white)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(24)
+            .padding(22)
         }
-        .frame(minHeight: 190)
-        .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
+        .shadow(color: .black.opacity(0.12), radius: 18, y: 8)
+        .accessibilityElement(children: .combine)
     }
+
+    private func heroMetric(_ value: String, title: String) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(value)
+                .font(.title3.weight(.bold))
+                .monospacedDigit()
+                .contentTransition(.numericText())
+            Text(title)
+                .font(.caption2)
+                .opacity(0.8)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var heroDivider: some View {
+        Rectangle()
+            .fill(.white.opacity(0.22))
+            .frame(width: 1, height: 26)
+    }
+
+    // MARK: - 网络提示
 
     @ViewBuilder
     private var networkBanner: some View {
@@ -91,7 +145,10 @@ struct DashboardView: View {
                 }
             }
             .padding(14)
-            .background((snapshot.status == .offline ? Color.orange : Color.blue).opacity(0.1), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .background(
+                (snapshot.status == .offline ? Color.orange : Color.blue).opacity(0.1),
+                in: RoundedRectangle(cornerRadius: Layout.innerRadius, style: .continuous)
+            )
         }
     }
 
@@ -103,6 +160,8 @@ struct DashboardView: View {
         case .online: return "当前链路正常。"
         }
     }
+
+    // MARK: - 本机硬件
 
     @ViewBuilder
     private var hardwareSection: some View {
@@ -125,15 +184,36 @@ struct DashboardView: View {
                 }
 
                 LazyVGrid(columns: columns, spacing: 10) {
-                    hardwareMetric("芯片", model.hardware.chipName ?? "未知", "cpu")
-                    hardwareMetric("内存", model.hardware.formattedMemory, "memorychip")
-                    hardwareMetric("系统版本", model.currentSystemVersion, "square.stack.3d.up")
-                    hardwareMetric("可用存储", model.hardware.formattedStorageAvailable, "internaldrive")
+                    MetricTile(
+                        title: "芯片",
+                        value: model.hardware.chipName ?? "未知",
+                        systemImage: "cpu",
+                        tint: .indigo
+                    )
+                    MetricTile(
+                        title: "内存",
+                        value: model.hardware.formattedMemory,
+                        systemImage: "memorychip",
+                        tint: .teal
+                    )
+                    MetricTile(
+                        title: "系统版本",
+                        value: model.currentSystemVersion,
+                        systemImage: "square.stack.3d.up",
+                        tint: .blue
+                    )
+                    MetricTile(
+                        title: "可用存储",
+                        value: model.hardware.formattedStorageAvailable,
+                        systemImage: "internaldrive",
+                        tint: .orange
+                    )
                 }
 
                 if let used = model.hardware.storageUsedFraction {
                     VStack(alignment: .leading, spacing: 6) {
                         ProgressView(value: used)
+                            .tint(used > 0.9 ? .red : .orange)
                         Text("已用 \(Int((used * 100).rounded()))% · 总容量 \(model.hardware.formattedStorageTotal)")
                             .font(.caption2)
                             .foregroundStyle(.secondary)
@@ -184,28 +264,9 @@ struct DashboardView: View {
                     }
                 }
             }
-            .padding()
-            .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .cardSurface()
             .task(id: model.currentDeviceIdentifier) { await model.prepareCurrentDevice() }
         }
-    }
-
-    private func hardwareMetric(_ title: String, _ value: String, _ systemImage: String) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Image(systemName: systemImage)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-            Text(value)
-                .font(.subheadline.weight(.semibold))
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
-            Text(title)
-                .font(.caption2)
-                .foregroundStyle(.secondary)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(10)
-        .background(Color(.tertiarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
     }
 
     private func statusChip(_ title: String, systemImage: String, warning: Bool) -> some View {
@@ -217,26 +278,19 @@ struct DashboardView: View {
             .foregroundStyle(warning ? Color.orange : Color.secondary)
     }
 
-    private var statistics: some View {
-        LazyVGrid(columns: columns, spacing: 12) {
-            StatCard(title: "收录设备", value: "\(model.devices.count)", systemImage: "cpu.fill", color: .blue)
-            StatCard(title: "签名监控", value: "\(model.watched.count)", systemImage: "bell.badge.fill", color: .orange)
-            StatCard(title: "变化记录", value: "\(model.events.count)", systemImage: "clock.arrow.circlepath", color: .purple)
-            StatCard(title: "待对比版本", value: "\(model.comparison.count)/3", systemImage: "rectangle.split.3x1.fill", color: .mint)
-        }
-    }
+    // MARK: - 监控与动态
 
     @ViewBuilder
     private var watchedSection: some View {
         if !model.watched.isEmpty {
             VStack(alignment: .leading, spacing: 12) {
-                SectionHeading(title: "正在监控", subtitle: model.monitoringEnabled ? "自动" : "已暂停")
+                SectionHeading(title: "正在监控", subtitle: model.monitoringEnabled ? "自动检查" : "已暂停")
                 ForEach(model.watched.prefix(3)) { watched in
                     if let device = model.devices.first(where: { $0.id == watched.id }) {
                         NavigationLink {
                             DeviceDetailView(device: device)
                         } label: {
-                            HStack {
+                            HStack(spacing: 12) {
                                 DeviceSymbol(category: device.category)
                                 VStack(alignment: .leading, spacing: 4) {
                                     Text(watched.name).font(.headline)
@@ -244,15 +298,16 @@ struct DashboardView: View {
                                         .font(.caption)
                                         .foregroundStyle(.secondary)
                                 }
-                                Spacer()
+                                Spacer(minLength: 8)
                                 if model.isMonitoring {
                                     ProgressView().controlSize(.small)
                                 } else {
-                                    Image(systemName: "chevron.right").foregroundStyle(.tertiary)
+                                    Image(systemName: "chevron.right")
+                                        .font(.caption.weight(.semibold))
+                                        .foregroundStyle(.tertiary)
                                 }
                             }
-                            .padding()
-                            .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16))
+                            .cardSurface(padding: 14)
                         }
                         .buttonStyle(.plain)
                     }
@@ -274,20 +329,10 @@ struct DashboardView: View {
     }
 
     private var safetyNote: some View {
-        Label {
-            VStack(alignment: .leading, spacing: 5) {
-                Text("恢复系统前，请先备份")
-                    .font(.headline)
-                Text("签名状态会随时改变。仅开放签名的版本可按常规方式恢复，操作前请再次确认设备标识与 Build。")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-        } icon: {
-            Image(systemName: "externaldrive.badge.checkmark")
-                .font(.title2)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding()
-        .background(.tint.opacity(0.08), in: RoundedRectangle(cornerRadius: 18))
+        NoticeBanner(
+            title: "恢复系统前，请先备份",
+            message: "签名状态会随时改变。仅开放签名的版本可按常规方式恢复，操作前请再次确认设备标识与 Build。",
+            systemImage: "externaldrive.badge.checkmark"
+        )
     }
 }

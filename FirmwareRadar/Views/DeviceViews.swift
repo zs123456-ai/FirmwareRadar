@@ -1,9 +1,37 @@
 import SwiftUI
 
+// MARK: - 设备库
+
+private enum DeviceSort: String, CaseIterable, Identifiable {
+    case name
+    case identifier
+    case watched
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .name: "按名称"
+        case .identifier: "按标识"
+        case .watched: "监控优先"
+        }
+    }
+
+    var systemImage: String {
+        switch self {
+        case .name: "textformat.abc"
+        case .identifier: "number"
+        case .watched: "star.fill"
+        }
+    }
+}
+
 struct DeviceLibraryView: View {
     @EnvironmentObject private var model: AppModel
     @State private var search = ""
     @State private var category = DeviceCategory.all
+    @State private var sort = DeviceSort.name
+    @State private var watchedOnly = false
 
     private var categories: [DeviceCategory] {
         [.all] + DeviceCategory.allCases.dropFirst().filter { item in
@@ -12,78 +40,58 @@ struct DeviceLibraryView: View {
     }
 
     private var filtered: [Device] {
-        model.devices.filter { device in
-            (category == .all || device.category == category) &&
-            (search.isEmpty || device.name.localizedCaseInsensitiveContains(search) || device.identifier.localizedCaseInsensitiveContains(search))
+        let base = model.devices.filter { device in
+            (category == .all || device.category == category)
+            && (!watchedOnly || model.isWatched(device))
+            && (search.isEmpty
+                || device.name.localizedCaseInsensitiveContains(search)
+                || device.identifier.localizedCaseInsensitiveContains(search))
+        }
+
+        switch sort {
+        case .name:
+            return base.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+        case .identifier:
+            return base.sorted { $0.identifier.localizedStandardCompare($1.identifier) == .orderedAscending }
+        case .watched:
+            return base.sorted { lhs, rhs in
+                let left = model.isWatched(lhs)
+                let right = model.isWatched(rhs)
+                if left != right { return left }
+                return lhs.name.localizedStandardCompare(rhs.name) == .orderedAscending
+            }
         }
     }
 
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 8) {
-                        ForEach(categories) { item in
-                            Button {
-                                withAnimation(.snappy) { category = item }
-                            } label: {
-                                Label(item.title, systemImage: item.systemImage)
-                                    .font(.subheadline.weight(.medium))
-                                    .padding(.horizontal, 12)
-                                    .padding(.vertical, 8)
-                                    .background(category == item ? Color.accentColor : Color(.secondarySystemGroupedBackground), in: Capsule())
-                                    .foregroundStyle(category == item ? .white : .primary)
-                            }
-                            .buttonStyle(.plain)
-                        }
-                    }
-                    .padding(.horizontal)
-                    .padding(.vertical, 10)
-                }
-                .background(Color(.systemGroupedBackground))
+                filterBar
 
                 List {
                     if model.isOffline {
-                        Section { OfflineBanner(date: model.lastUpdated).listRowInsets(EdgeInsets()) }
+                        Section {
+                            OfflineBanner(date: model.lastUpdated).listRowInsets(EdgeInsets())
+                        }
                     }
+
                     Section {
                         ForEach(filtered) { device in
-                            HStack(spacing: 12) {
-                                NavigationLink {
-                                    DeviceDetailView(device: device)
-                                } label: {
-                                    HStack(spacing: 12) {
-                                        DeviceSymbol(category: device.category)
-                                        VStack(alignment: .leading, spacing: 5) {
-                                            Text(device.name).font(.headline)
-                                            Text(device.identifier)
-                                                .font(.caption.monospaced())
-                                                .foregroundStyle(.secondary)
-                                            HStack(spacing: 5) {
-                                                ForEach(device.availableSources) { kind in
-                                                    Text(kind.title)
-                                                        .font(.caption2.weight(.semibold))
-                                                        .padding(.horizontal, 6)
-                                                        .padding(.vertical, 2)
-                                                        .background(.quaternary, in: Capsule())
-                                                }
-                                            }
-                                        }
+                            DeviceRow(device: device)
+                                .swipeActions(edge: .leading, allowsFullSwipe: true) {
+                                    Button {
+                                        model.toggleWatch(device)
+                                    } label: {
+                                        Label(
+                                            model.isWatched(device) ? "取消监控" : "加入监控",
+                                            systemImage: model.isWatched(device) ? "star.slash" : "star"
+                                        )
                                     }
+                                    .tint(.orange)
                                 }
-                                Button {
-                                    model.toggleWatch(device)
-                                } label: {
-                                    Image(systemName: model.isWatched(device) ? "star.fill" : "star")
-                                        .foregroundStyle(model.isWatched(device) ? .yellow : .secondary)
-                                        .frame(width: 32, height: 32)
-                                }
-                                .buttonStyle(.borderless)
-                                .accessibilityLabel(model.isWatched(device) ? "取消监控" : "监控此设备")
-                            }
                         }
                     } footer: {
-                        Text("\(filtered.count) 台设备 · 收藏监控数量不设上限")
+                        Text("\(filtered.count) 台设备 · 左右滑动可快速加入或取消监控")
                     }
                 }
                 .listStyle(.insetGrouped)
@@ -98,11 +106,113 @@ struct DeviceLibraryView: View {
             .background(Color(.systemGroupedBackground))
             .navigationTitle("设备库")
             .searchable(text: $search, prompt: "搜索名称或设备标识")
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Menu {
+                        Picker("排序方式", selection: $sort) {
+                            ForEach(DeviceSort.allCases) { item in
+                                Label(item.title, systemImage: item.systemImage).tag(item)
+                            }
+                        }
+                    } label: {
+                        Image(systemName: "arrow.up.arrow.down.circle")
+                    }
+                    .accessibilityLabel("排序方式")
+                }
+            }
             .task { await model.bootstrap() }
             .refreshable { await model.loadDevices(force: true) }
         }
     }
+
+    private var filterBar: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                FilterChip(
+                    title: "我的监控",
+                    count: model.watched.count,
+                    systemImage: "star.fill",
+                    isSelected: watchedOnly
+                ) {
+                    withAnimation(.snappy) { watchedOnly.toggle() }
+                }
+
+                Divider().frame(height: 22)
+
+                ForEach(categories) { item in
+                    FilterChip(
+                        title: item.title,
+                        systemImage: item.systemImage,
+                        isSelected: category == item
+                    ) {
+                        withAnimation(.snappy) { category = item }
+                    }
+                }
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 10)
+        }
+        .background(Color(.systemGroupedBackground))
+    }
 }
+
+private struct DeviceRow: View {
+    @EnvironmentObject private var model: AppModel
+    let device: Device
+
+    private var isWatched: Bool { model.isWatched(device) }
+
+    var body: some View {
+        HStack(spacing: 12) {
+            NavigationLink {
+                DeviceDetailView(device: device)
+            } label: {
+                HStack(spacing: 12) {
+                    DeviceSymbol(category: device.category, size: 44)
+
+                    VStack(alignment: .leading, spacing: 5) {
+                        HStack(spacing: 6) {
+                            Text(device.name)
+                                .font(.headline)
+                            if isWatched {
+                                Image(systemName: "bell.badge.fill")
+                                    .font(.caption2)
+                                    .foregroundStyle(.orange)
+                            }
+                        }
+                        Text(device.identifier)
+                            .font(.caption2.monospaced())
+                            .foregroundStyle(.secondary)
+                        HStack(spacing: 5) {
+                            ForEach(device.availableSources) { kind in
+                                Text(kind.title)
+                                    .font(.caption2.weight(.semibold))
+                                    .padding(.horizontal, 6)
+                                    .padding(.vertical, 2)
+                                    .background(.quaternary, in: Capsule())
+                            }
+                        }
+                    }
+                }
+            }
+
+            Button {
+                withAnimation(.snappy) { model.toggleWatch(device) }
+            } label: {
+                Image(systemName: isWatched ? "star.fill" : "star")
+                    .font(.subheadline)
+                    .foregroundStyle(isWatched ? .yellow : .secondary)
+                    .frame(width: 34, height: 34)
+                    .background(.quaternary.opacity(isWatched ? 0.6 : 0), in: Circle())
+            }
+            .buttonStyle(.borderless)
+            .accessibilityLabel(isWatched ? "取消监控" : "监控此设备")
+        }
+        .padding(.vertical, 2)
+    }
+}
+
+// MARK: - 设备详情
 
 private enum FirmwareFilter: String, CaseIterable, Identifiable {
     case signed
@@ -110,6 +220,7 @@ private enum FirmwareFilter: String, CaseIterable, Identifiable {
     case all
 
     var id: String { rawValue }
+
     var title: String {
         switch self {
         case .signed: "开放"
@@ -138,20 +249,33 @@ struct DeviceDetailView: View {
 
     private var detail: Device? { model.detail(for: device, kind: kind) }
 
+    private var allFirmwares: [Firmware] {
+        (detail?.firmwares ?? []).sorted {
+            VersionNumber($0.displayVersion) > VersionNumber($1.displayVersion)
+        }
+    }
+
+    private var signedCount: Int {
+        allFirmwares.filter(\.signed).count
+    }
+
     private var firmware: [Firmware] {
-        (detail?.firmwares ?? []).filter { item in
+        allFirmwares.filter { item in
             let matchesFilter: Bool
             switch filter {
             case .signed: matchesFilter = item.signed
             case .unsigned: matchesFilter = !item.signed
             case .all: matchesFilter = true
             }
-            return matchesFilter && (versionSearch.isEmpty || item.displayVersion.localizedCaseInsensitiveContains(versionSearch) || item.buildid.localizedCaseInsensitiveContains(versionSearch))
+            return matchesFilter
+            && (versionSearch.isEmpty
+                || item.displayVersion.localizedCaseInsensitiveContains(versionSearch)
+                || item.buildid.localizedCaseInsensitiveContains(versionSearch))
         }
     }
 
     private var latestSigned: Firmware? {
-        detail?.firmwares?.filter(\.signed).max {
+        allFirmwares.filter(\.signed).max {
             VersionNumber($0.displayVersion) < VersionNumber($1.displayVersion)
         }
     }
@@ -159,59 +283,59 @@ struct DeviceDetailView: View {
     var body: some View {
         List {
             Section {
-                VStack(alignment: .leading, spacing: 16) {
-                    HStack(spacing: 14) {
-                        DeviceSymbol(category: device.category, size: 58)
-                        VStack(alignment: .leading, spacing: 5) {
-                            Text(device.name).font(.title2.bold())
-                            Text(device.identifier).font(.subheadline.monospaced()).foregroundStyle(.secondary)
-                        }
-                    }
-                    if let latestSigned {
-                        HStack {
-                            VStack(alignment: .leading, spacing: 3) {
-                                Text("最新开放签名").font(.caption).foregroundStyle(.secondary)
-                                Text("\(latestSigned.displayVersion) · \(latestSigned.buildid)")
-                                    .font(.headline)
-                                    .foregroundStyle(.green)
-                            }
-                            Spacer()
-                            SignedBadge(signed: true)
-                        }
-                    }
-                    HStack {
-                        if let board = device.boardconfig, !board.isEmpty {
-                            Label(board, systemImage: "memorychip")
-                        }
-                        if let cpid = device.cpid {
-                            Text("CPID \(String(cpid, radix: 16).uppercased())")
-                        }
-                    }
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                }
-                .padding(.vertical, 6)
+                header
+                    .padding(.vertical, 6)
             }
 
             Section {
                 if kinds.count > 1 {
-                    Picker("固件类型", selection: $kind) {
-                        ForEach(kinds) { item in Text(item.title).tag(item) }
+                    horizontalChips {
+                        ForEach(kinds) { item in
+                            FilterChip(
+                                title: item.title,
+                                isSelected: kind == item
+                            ) {
+                                withAnimation(.snappy) { kind = item }
+                            }
+                        }
                     }
-                    .pickerStyle(.segmented)
                 }
-                Picker("签名筛选", selection: $filter) {
-                    ForEach(FirmwareFilter.allCases) { item in Text(item.title).tag(item) }
+
+                horizontalChips {
+                    FilterChip(title: "开放", count: signedCount, isSelected: filter == .signed) {
+                        withAnimation(.snappy) { filter = .signed }
+                    }
+                    FilterChip(
+                        title: "关闭",
+                        count: max(allFirmwares.count - signedCount, 0),
+                        isSelected: filter == .unsigned
+                    ) {
+                        withAnimation(.snappy) { filter = .unsigned }
+                    }
+                    FilterChip(title: "全部", count: allFirmwares.count, isSelected: filter == .all) {
+                        withAnimation(.snappy) { filter = .all }
+                    }
                 }
-                .pickerStyle(.segmented)
             }
             .listRowSeparator(.hidden)
+            .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
+            .listRowBackground(Color.clear)
 
             if model.isLoading(device, kind: kind) && detail == nil {
-                Section { HStack { Spacer(); ProgressView("正在读取固件…"); Spacer() } }
+                Section {
+                    HStack {
+                        Spacer()
+                        ProgressView("正在读取固件…")
+                        Spacer()
+                    }
+                }
             } else if detail == nil {
                 Section {
-                    ContentUnavailableView("暂无 \(kind.title) 数据", systemImage: "tray", description: Text("下拉重试，或切换到其他固件类型。"))
+                    ContentUnavailableView(
+                        "暂无 \(kind.title) 数据",
+                        systemImage: "tray",
+                        description: Text("下拉重试，或切换到其他固件类型。")
+                    )
                 }
             } else {
                 Section {
@@ -220,6 +344,7 @@ struct DeviceDetailView: View {
                             device: device,
                             kind: kind,
                             firmware: item,
+                            isLatest: item.id == latestSigned?.id,
                             isExpanded: expandedID == item.id,
                             onToggle: { expandedID = expandedID == item.id ? nil : item.id }
                         )
@@ -239,25 +364,112 @@ struct DeviceDetailView: View {
         .listStyle(.insetGrouped)
         .navigationTitle(device.name)
         .navigationBarTitleDisplayMode(.inline)
-        .searchable(text: $versionSearch, placement: .navigationBarDrawer(displayMode: .automatic), prompt: "搜索版本或 Build")
+        .searchable(
+            text: $versionSearch,
+            placement: .navigationBarDrawer(displayMode: .automatic),
+            prompt: "搜索版本或 Build"
+        )
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
                 Button {
                     model.toggleWatch(device)
                 } label: {
                     Image(systemName: model.isWatched(device) ? "star.fill" : "star")
+                        .foregroundStyle(model.isWatched(device) ? .yellow : .accentColor)
                 }
                 .accessibilityLabel(model.isWatched(device) ? "取消监控" : "监控此设备")
+
                 Button {
                     Task { await model.loadDevice(device, kind: kind, force: true) }
                 } label: {
-                    if model.isLoading(device, kind: kind) { ProgressView() } else { Image(systemName: "arrow.clockwise") }
+                    if model.isLoading(device, kind: kind) {
+                        ProgressView()
+                    } else {
+                        Image(systemName: "arrow.clockwise")
+                    }
                 }
                 .disabled(model.isLoading(device, kind: kind))
             }
         }
         .task(id: kind) { await model.loadDevice(device, kind: kind) }
         .refreshable { await model.loadDevice(device, kind: kind, force: true) }
+    }
+
+    private func horizontalChips<Content: View>(@ViewBuilder content: () -> Content) -> some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                content()
+            }
+            .padding(.vertical, 2)
+        }
+    }
+
+    private var header: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: 14) {
+                DeviceSymbol(category: device.category, size: 60)
+
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(device.name)
+                        .font(.title2.bold())
+                    Text(device.identifier)
+                        .font(.caption.monospaced())
+                        .foregroundStyle(.secondary)
+                    HStack(spacing: 5) {
+                        ForEach(device.availableSources) { item in
+                            Text(item.title)
+                                .font(.caption2.weight(.semibold))
+                                .padding(.horizontal, 6)
+                                .padding(.vertical, 2)
+                                .background(.quaternary, in: Capsule())
+                        }
+                    }
+                }
+                Spacer(minLength: 0)
+            }
+
+            if let latestSigned {
+                HStack(spacing: 12) {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("最新开放签名")
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                        Text("\(latestSigned.displayVersion) · \(latestSigned.buildid)")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(.green)
+                    }
+                    Spacer(minLength: 8)
+                    SignedBadge(signed: true, compact: true)
+                }
+                .padding(12)
+                .background(.green.opacity(0.09), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            } else if detail != nil {
+                HStack(spacing: 8) {
+                    Image(systemName: "xmark.seal")
+                        .foregroundStyle(.secondary)
+                    Text("当前没有开放签名的版本")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                .padding(12)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Color(.tertiarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            }
+
+            HStack(spacing: 14) {
+                if let board = device.boardconfig, !board.isEmpty {
+                    Label(board, systemImage: "memorychip")
+                }
+                if let platform = device.platform, !platform.isEmpty {
+                    Label(platform, systemImage: "cpu")
+                }
+                if let cpid = device.cpid {
+                    Label("CPID \(String(cpid, radix: 16).uppercased())", systemImage: "number")
+                }
+            }
+            .font(.caption2)
+            .foregroundStyle(.secondary)
+        }
     }
 }
 
@@ -267,6 +479,7 @@ private struct FirmwareCard: View {
     let device: Device
     let kind: FirmwareKind
     let firmware: Firmware
+    let isLatest: Bool
     let isExpanded: Bool
     let onToggle: () -> Void
 
@@ -275,87 +488,114 @@ private struct FirmwareCard: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Button(action: onToggle) {
-                HStack(alignment: .center) {
-                    VStack(alignment: .leading, spacing: 5) {
-                        HStack(spacing: 8) {
-                            Text(firmware.displayVersion).font(.title3.bold())
-                            if let release = firmware.releaseLabel {
-                                Text(release)
-                                    .font(.caption2.weight(.semibold))
-                                    .padding(.horizontal, 6)
-                                    .padding(.vertical, 3)
-                                    .background(.orange.opacity(0.12), in: Capsule())
-                                    .foregroundStyle(.orange)
+        HStack(alignment: .top, spacing: 10) {
+            RoundedRectangle(cornerRadius: 2, style: .continuous)
+                .fill(firmware.signed ? Color.green : Color.secondary.opacity(0.3))
+                .frame(width: 3)
+
+            VStack(alignment: .leading, spacing: 12) {
+                Button(action: onToggle) {
+                    HStack(alignment: .center, spacing: 10) {
+                        VStack(alignment: .leading, spacing: 5) {
+                            HStack(spacing: 8) {
+                                Text(firmware.displayVersion)
+                                    .font(.title3.bold())
+                                if isLatest {
+                                    Text("最新")
+                                        .font(.caption2.weight(.bold))
+                                        .padding(.horizontal, 6)
+                                        .padding(.vertical, 3)
+                                        .background(.green.opacity(0.14), in: Capsule())
+                                        .foregroundStyle(.green)
+                                }
+                                if let release = firmware.releaseLabel {
+                                    Text(release)
+                                        .font(.caption2.weight(.semibold))
+                                        .padding(.horizontal, 6)
+                                        .padding(.vertical, 3)
+                                        .background(.orange.opacity(0.12), in: Capsule())
+                                        .foregroundStyle(.orange)
+                                }
                             }
+                            Text("Build \(firmware.buildid) · \(firmware.formattedSize)")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
                         }
-                        Text("Build \(firmware.buildid) · \(firmware.formattedSize)")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
+                        Spacer(minLength: 6)
+                        SignedBadge(signed: firmware.signed, compact: true)
+                        Image(systemName: isExpanded ? "chevron.up" : "chevron.down")
+                            .font(.caption2.weight(.semibold))
+                            .foregroundStyle(.tertiary)
                     }
-                    Spacer()
-                    SignedBadge(signed: firmware.signed)
-                    Image(systemName: isExpanded ? "chevron.up" : "chevron.down")
-                        .font(.caption)
-                        .foregroundStyle(.tertiary)
+                    .contentShape(Rectangle())
                 }
-            }
-            .buttonStyle(.plain)
+                .buttonStyle(.plain)
 
-            HStack(spacing: 10) {
-                Button {
-                    downloads.start(deviceName: device.name, kind: kind, firmware: firmware)
-                } label: {
-                    Label("下载", systemImage: "arrow.down.circle")
-                }
-                .buttonStyle(.borderedProminent)
+                HStack(spacing: 8) {
+                    Button {
+                        downloads.start(deviceName: device.name, kind: kind, firmware: firmware)
+                    } label: {
+                        Label("下载", systemImage: "arrow.down.circle")
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.small)
 
-                Button {
-                    model.toggleComparison(comparisonItem)
-                } label: {
-                    Label(model.isCompared(comparisonItem) ? "已对比" : "对比", systemImage: model.isCompared(comparisonItem) ? "checkmark" : "rectangle.split.3x1")
-                }
-                .buttonStyle(.bordered)
-                .tint(model.isCompared(comparisonItem) ? .green : .accentColor)
+                    Button {
+                        model.toggleComparison(comparisonItem)
+                    } label: {
+                        Label(
+                            model.isCompared(comparisonItem) ? "已对比" : "对比",
+                            systemImage: model.isCompared(comparisonItem) ? "checkmark" : "rectangle.split.3x1"
+                        )
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+                    .tint(model.isCompared(comparisonItem) ? .green : .accentColor)
 
-                Link(destination: firmware.url) {
-                    Label("Safari", systemImage: "safari")
+                    Link(destination: firmware.url) {
+                        Label("Safari", systemImage: "safari")
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
                 }
-                .buttonStyle(.bordered)
-            }
-            .font(.caption)
+                .font(.caption)
 
-            if isExpanded {
-                VStack(spacing: 10) {
-                    DetailLine(title: "发布日期", value: firmware.releasedate?.firmwareDate ?? "未知")
-                    DetailLine(title: "上传日期", value: firmware.uploaddate?.firmwareDate ?? "未知")
-                    DetailLine(title: "文件大小", value: firmware.filesize.map { "\(firmware.formattedSize) · \($0) 字节" } ?? "未知")
-                    if let prerequisite = firmware.prerequisiteversion, !prerequisite.isEmpty {
-                        DetailLine(title: "前置版本", value: prerequisite)
+                if isExpanded {
+                    VStack(spacing: 10) {
+                        DetailLine(title: "发布日期", value: firmware.releasedate?.firmwareDate ?? "未知")
+                        DetailLine(title: "上传日期", value: firmware.uploaddate?.firmwareDate ?? "未知")
+                        DetailLine(
+                            title: "文件大小",
+                            value: firmware.filesize.map { "\(firmware.formattedSize) · \($0) 字节" } ?? "未知"
+                        )
+                        if let prerequisite = firmware.prerequisiteversion, !prerequisite.isEmpty {
+                            DetailLine(title: "前置版本", value: prerequisite)
+                        }
+                        if let prerequisite = firmware.prerequisitebuildid, !prerequisite.isEmpty {
+                            DetailLine(title: "前置 Build", value: prerequisite)
+                        }
+                        if let sha256 = firmware.sha256sum {
+                            DetailLine(title: "SHA-256", value: sha256, monospace: true, copyable: true)
+                        }
+                        if let sha1 = firmware.sha1sum {
+                            DetailLine(title: "SHA-1", value: sha1, monospace: true, copyable: true)
+                        }
+                        if let md5 = firmware.md5sum {
+                            DetailLine(title: "MD5", value: md5, monospace: true, copyable: true)
+                        }
+                        if firmware.sha256sum == nil && firmware.sha1sum == nil && firmware.md5sum == nil {
+                            Label("此 OTA 数据源未提供校验哈希", systemImage: "info.circle")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                        DetailLine(title: "官方地址", value: firmware.url.absoluteString, monospace: true, copyable: true)
                     }
-                    if let prerequisite = firmware.prerequisitebuildid, !prerequisite.isEmpty {
-                        DetailLine(title: "前置 Build", value: prerequisite)
-                    }
-                    if let sha256 = firmware.sha256sum {
-                        DetailLine(title: "SHA-256", value: sha256, monospace: true, copyable: true)
-                    }
-                    if let sha1 = firmware.sha1sum {
-                        DetailLine(title: "SHA-1", value: sha1, monospace: true, copyable: true)
-                    }
-                    if let md5 = firmware.md5sum {
-                        DetailLine(title: "MD5", value: md5, monospace: true, copyable: true)
-                    }
-                    if firmware.sha256sum == nil && firmware.sha1sum == nil && firmware.md5sum == nil {
-                        Label("此 OTA 数据源未提供校验哈希", systemImage: "info.circle")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                    DetailLine(title: "官方地址", value: firmware.url.absoluteString, monospace: true, copyable: true)
+                    .padding(.top, 4)
+                    .transition(.opacity.combined(with: .move(edge: .top)))
                 }
-                .padding(.top, 4)
             }
         }
         .padding(.vertical, 6)
+        .animation(.snappy(duration: 0.22), value: isExpanded)
     }
 }

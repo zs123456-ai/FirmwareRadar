@@ -62,26 +62,34 @@ private struct DownloadRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .top) {
+            HStack(alignment: .top, spacing: 12) {
                 Image(systemName: item.kind == .ipsw ? "shippingbox.fill" : "arrow.triangle.2.circlepath.circle.fill")
-                    .font(.title2)
-                    .foregroundStyle(.tint)
+                    .font(.title3)
+                    .foregroundStyle(item.kind == .ipsw ? .indigo : .teal)
+                    .frame(width: 40, height: 40)
+                    .background(
+                        (item.kind == .ipsw ? Color.indigo : Color.teal).opacity(0.12),
+                        in: RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    )
                 VStack(alignment: .leading, spacing: 3) {
                     Text(item.deviceName).font(.headline)
                     Text("\(item.kind.title) \(item.version) · \(item.build)")
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                 }
-                Spacer()
+                Spacer(minLength: 6)
                 statusLabel
             }
 
             if item.state == .downloading || item.state == .paused {
                 ProgressView(value: item.progress)
+                    .tint(item.state == .paused ? .secondary : .accentColor)
                 HStack {
                     Text("\(ByteCountFormatter.string(fromByteCount: item.downloadedBytes, countStyle: .file)) / \(ByteCountFormatter.string(fromByteCount: item.expectedBytes, countStyle: .file))")
                     Spacer()
                     Text("\(Int(item.progress * 100))%")
+                        .monospacedDigit()
+                        .foregroundStyle(.primary)
                 }
                 .font(.caption)
                 .foregroundStyle(.secondary)
@@ -121,6 +129,7 @@ private struct DownloadRow: View {
                 }
             }
             .buttonStyle(.bordered)
+            .controlSize(.small)
             .font(.caption)
         }
         .padding(.vertical, 6)

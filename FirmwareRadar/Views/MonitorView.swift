@@ -10,23 +10,50 @@ struct MonitorView: View {
         NavigationStack {
             List {
                 Section {
-                    HStack {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(model.monitoringEnabled ? "自动监控已开启" : "自动监控已暂停")
-                                .font(.headline)
-                            Text(model.monitoringEnabled ? "iOS 会在合适的后台时机检查变化" : "仍可使用手动检查")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
+                    VStack(alignment: .leading, spacing: 14) {
+                        HStack(spacing: 14) {
+                            Image(systemName: model.monitoringEnabled ? "bell.badge.fill" : "bell.slash.fill")
+                                .font(.title3)
+                                .foregroundStyle(model.monitoringEnabled ? .orange : .secondary)
+                                .frame(width: 42, height: 42)
+                                .background(
+                                    (model.monitoringEnabled ? Color.orange : Color.secondary).opacity(0.12),
+                                    in: RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                )
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(model.monitoringEnabled ? "自动监控已开启" : "自动监控已暂停")
+                                    .font(.headline)
+                                Text(model.monitoringEnabled ? "iOS 会在合适的后台时机检查变化" : "仍可使用手动检查")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                            Spacer(minLength: 8)
+                            if model.isMonitoring {
+                                ProgressView().controlSize(.small)
+                            }
                         }
-                        Spacer()
-                        if model.isMonitoring { ProgressView() }
+
+                        HStack(spacing: 10) {
+                            Button {
+                                Task { await model.refreshWatched(notify: false) }
+                            } label: {
+                                Label("立即检查", systemImage: "arrow.triangle.2.circlepath")
+                                    .frame(maxWidth: .infinity)
+                            }
+                            .buttonStyle(.borderedProminent)
+                            .disabled(model.watched.isEmpty || model.isMonitoring)
+
+                            NavigationLink {
+                                SettingsView()
+                            } label: {
+                                Label("监控设置", systemImage: "gearshape")
+                                    .frame(maxWidth: .infinity)
+                            }
+                            .buttonStyle(.bordered)
+                        }
+                        .font(.subheadline)
                     }
-                    Button {
-                        Task { await model.refreshWatched(notify: false) }
-                    } label: {
-                        Label("立即检查所有收藏", systemImage: "arrow.triangle.2.circlepath")
-                    }
-                    .disabled(model.watched.isEmpty || model.isMonitoring)
+                    .padding(.vertical, 4)
                 } footer: {
                     Text("首次收藏仅建立签名基线，不会把历史状态当作变化推送。后台检查由系统调度，并非固定时间轮询。")
                 }
@@ -110,21 +137,34 @@ struct MonitorView: View {
 private struct WatchedRow: View {
     let watched: WatchedDevice
 
+    private var openCount: Int { watched.states.values.filter { $0 }.count }
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 5) {
-            HStack {
-                Text(watched.name).font(.headline)
-                Spacer()
-                Text("\(watched.states.values.filter { $0 }.count) 个开放状态")
-                    .font(.caption)
-                    .foregroundStyle(.green)
+        HStack(spacing: 12) {
+            DeviceSymbol(category: DeviceCategory(identifier: watched.id), size: 38)
+
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 8) {
+                    Text(watched.name).font(.headline)
+                    Spacer(minLength: 6)
+                    Text("\(openCount)")
+                        .font(.caption.weight(.semibold))
+                        .monospacedDigit()
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 3)
+                        .background(.green.opacity(0.12), in: Capsule())
+                        .foregroundStyle(.green)
+                        .accessibilityLabel("\(openCount) 个开放签名版本")
+                }
+                Text(watched.id)
+                    .font(.caption2.monospaced())
+                    .foregroundStyle(.secondary)
+                Text(watched.lastChecked.map { "上次检查：\($0.preciseDate)" } ?? "等待建立基线")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
             }
-            Text(watched.id).font(.caption.monospaced()).foregroundStyle(.secondary)
-            Text(watched.lastChecked.map { "上次检查：\($0.preciseDate)" } ?? "等待建立基线")
-                .font(.caption)
-                .foregroundStyle(.secondary)
         }
-        .padding(.vertical, 3)
+        .padding(.vertical, 2)
     }
 }
 

@@ -2,14 +2,20 @@ import SwiftUI
 
 struct SignedBadge: View {
     let signed: Bool
+    var compact = false
 
     var body: some View {
-        Label(signed ? "开放签名" : "停止签名", systemImage: signed ? "checkmark.seal.fill" : "xmark.seal.fill")
-            .font(.caption.weight(.semibold))
-            .padding(.horizontal, 9)
-            .padding(.vertical, 5)
-            .background((signed ? Color.green : Color.secondary).opacity(0.12), in: Capsule())
-            .foregroundStyle(signed ? .green : .secondary)
+        HStack(spacing: 5) {
+            Image(systemName: signed ? "checkmark.seal.fill" : "xmark.seal.fill")
+                .font(.system(size: compact ? 9 : 10, weight: .bold))
+            Text(signed ? "开放签名" : "停止签名")
+                .font(.caption.weight(.semibold))
+        }
+        .padding(.horizontal, compact ? 7 : 9)
+        .padding(.vertical, compact ? 3 : 5)
+        .background((signed ? Color.green : Color.secondary).opacity(signed ? 0.14 : 0.10), in: Capsule())
+        .foregroundStyle(signed ? Color.green : Color.secondary)
+        .accessibilityLabel(signed ? "当前开放签名" : "已停止签名")
     }
 }
 
@@ -122,5 +128,135 @@ struct SectionHeading: View {
                     .foregroundStyle(.secondary)
             }
         }
+    }
+}
+
+// MARK: - 视觉规范
+
+enum Layout {
+    static let cardRadius: CGFloat = 20
+    static let innerRadius: CGFloat = 14
+    static let pageSpacing: CGFloat = 20
+}
+
+struct CardSurface: ViewModifier {
+    var padding: CGFloat = 16
+
+    func body(content: Content) -> some View {
+        content
+            .padding(padding)
+            .background(
+                Color(.secondarySystemGroupedBackground),
+                in: RoundedRectangle(cornerRadius: Layout.cardRadius, style: .continuous)
+            )
+            .overlay {
+                RoundedRectangle(cornerRadius: Layout.cardRadius, style: .continuous)
+                    .strokeBorder(Color.primary.opacity(0.05), lineWidth: 1)
+            }
+    }
+}
+
+extension View {
+    func cardSurface(padding: CGFloat = 16) -> some View {
+        modifier(CardSurface(padding: padding))
+    }
+}
+
+/// 紧凑指标块，用于卡片内部的四宫格信息。
+struct MetricTile: View {
+    let title: String
+    let value: String
+    let systemImage: String
+    var tint: Color = .accentColor
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Image(systemName: systemImage)
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(tint)
+                .frame(width: 26, height: 26)
+                .background(tint.opacity(0.12), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+            Text(value)
+                .font(.subheadline.weight(.semibold))
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+                .contentTransition(.numericText())
+            Text(title)
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(11)
+        .background(Color(.tertiarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: Layout.innerRadius, style: .continuous))
+    }
+}
+
+/// 带数量角标的选择胶囊，用于分类与筛选。
+struct FilterChip: View {
+    let title: String
+    var count: Int?
+    var systemImage: String?
+    let isSelected: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 5) {
+                if let systemImage {
+                    Image(systemName: systemImage)
+                        .font(.caption2.weight(.semibold))
+                }
+                Text(title)
+                    .font(.subheadline.weight(.medium))
+                if let count {
+                    Text("\(count)")
+                        .font(.caption2.weight(.semibold))
+                        .padding(.horizontal, 5)
+                        .padding(.vertical, 1)
+                        .background(
+                            (isSelected ? Color.white.opacity(0.24) : Color.primary.opacity(0.06)),
+                            in: Capsule()
+                        )
+                }
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
+            .background(
+                isSelected ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(Color(.secondarySystemGroupedBackground)),
+                in: Capsule()
+            )
+            .foregroundStyle(isSelected ? AnyShapeStyle(Color.white) : AnyShapeStyle(Color.primary))
+            .overlay {
+                Capsule().strokeBorder(Color.primary.opacity(isSelected ? 0 : 0.07), lineWidth: 1)
+            }
+        }
+        .buttonStyle(.plain)
+        .animation(.snappy(duration: 0.2), value: isSelected)
+    }
+}
+
+/// 浅色强调条，用于提示与说明。
+struct NoticeBanner: View {
+    let title: String
+    let message: String
+    let systemImage: String
+    var tint: Color = .accentColor
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 12) {
+            Image(systemName: systemImage)
+                .font(.title3)
+                .foregroundStyle(tint)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(title).font(.subheadline.weight(.semibold))
+                Text(message)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(14)
+        .background(tint.opacity(0.09), in: RoundedRectangle(cornerRadius: Layout.innerRadius, style: .continuous))
     }
 }
