@@ -20,6 +20,8 @@ final class AppModel: ObservableObject {
     @Published var infoMessage: String?
     @Published private(set) var hardware: HardwareProfile
     @Published private(set) var networkSnapshot: NetworkSnapshot = .waiting
+    /// 离线缓存（设备目录与已查看固件）占用的磁盘空间。
+    @Published private(set) var cacheBytes: Int64 = 0
 
     /// 是否允许通过蜂窝网络获取目录与监控数据。
     @Published var allowsCellular: Bool {
@@ -149,7 +151,7 @@ final class AppModel: ObservableObject {
         if !force, let cached = await cache.catalog() {
             devices = sorted(cached.value)
             lastUpdated = cached.storedAt
-            isOffline = true
+            // 先用缓存渲染但不标记离线，只有请求失败时才切换离线提示，避免启动时横幅闪烁。
         }
 
         isLoadingCatalog = true
@@ -185,9 +187,21 @@ final class AppModel: ObservableObject {
         lastUpdated = .now
         isOffline = false
         await cache.saveCatalog(devices)
+        cacheBytes = await cache.sizeInBytes()
         if ipsw == nil || ota == nil {
             infoMessage = "部分固件目录暂时不可用，已保留可用的数据。"
         }
+    }
+
+    func refreshCacheUsage() async {
+        cacheBytes = await cache.sizeInBytes()
+    }
+
+    /// 只清空离线缓存，收藏、变化历史与已下载文件都保留。
+    func clearCache() async {
+        await cache.clear()
+        cacheBytes = 0
+        infoMessage = "离线缓存已清除，下次进入会重新获取固件目录。"
     }
 
     func detail(for device: Device, kind: FirmwareKind) -> Device? {
@@ -379,15 +393,19 @@ final class AppModel: ObservableObject {
     }
 
     private func sorted(_ devices: [Device]) -> [Device] {
-        // 目录可能包含上千台设备，比较器内部逐次扫描 watched 会放大到平方级开销，先转成集合。
+        // 目录可能包含上千台设备。分类由标识解析而来、监控状态需扫描数组，
+        // 若放进比较器会重复成千上万次，先统一算好再排序。
         let watchedIDs = Set(watched.map(\.id))
-        return devices.sorted { left, right in
-            let leftWatched = watchedIDs.contains(left.identifier)
-            let rightWatched = watchedIDs.contains(right.identifier)
-            if leftWatched != rightWatched { return leftWatched }
-            if left.category != right.category { return left.category.rawValue < right.category.rawValue }
-            return left.name.localizedStandardCompare(right.name) == .orderedAscending
+        let decorated = devices.map { device in
+            (device: device, category: device.category, isWatched: watchedIDs.contains(device.identifier))
         }
+        return decorated
+            .sorted { left, right in
+                if left.isWatched != right.isWatched { return left.isWatched }
+                if left.category != right.category { return left.category.rawValue < right.category.rawValue }
+                return left.device.name.localizedStandardCompare(right.device.name) == .orderedAscending
+            }
+            .map { $0.device }
     }
 
     private func sortWatched() {

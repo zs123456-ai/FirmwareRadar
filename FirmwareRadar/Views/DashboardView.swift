@@ -153,7 +153,10 @@ struct DashboardView: View {
 
             Button {
                 Haptics.tap()
-                Task { await model.refreshWatched(notify: false) }
+                Task {
+                    await model.refreshWatched(notify: false)
+                    Haptics.success()
+                }
             } label: {
                 if model.isMonitoring {
                     ProgressView()

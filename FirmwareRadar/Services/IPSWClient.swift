@@ -183,6 +183,27 @@ actor FirmwareCache {
         write(CacheEntry(storedAt: date, value: device), at: url(for: device.identifier, kind: kind))
     }
 
+    /// 缓存目录当前占用的磁盘字节数。
+    func sizeInBytes() -> Int64 {
+        guard let enumerator = fileManager.enumerator(at: root, includingPropertiesForKeys: [.fileSizeKey]) else {
+            return 0
+        }
+        var total: Int64 = 0
+        for case let url as URL in enumerator {
+            let size = (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
+            total += Int64(size)
+        }
+        return total
+    }
+
+    /// 清空目录与固件缓存，收藏、历史与下载文件不受影响。
+    func clear() {
+        guard let items = try? fileManager.contentsOfDirectory(at: root, includingPropertiesForKeys: nil) else { return }
+        for url in items {
+            try? fileManager.removeItem(at: url)
+        }
+    }
+
     private func url(for identifier: String, kind: FirmwareKind) -> URL {
         let safeName = identifier.replacingOccurrences(of: "/", with: "_")
         return root.appendingPathComponent("\(safeName)-\(kind.rawValue).json")

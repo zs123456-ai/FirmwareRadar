@@ -109,6 +109,7 @@ struct MonitorView: View {
                 }
             }
             .navigationTitle("监控")
+            .refreshable { await model.refreshWatched(notify: false) }
             .toolbar {
                 NavigationLink {
                     SettingsView()
@@ -209,6 +210,7 @@ struct SettingsView: View {
     @AppStorage("appearance") private var appearance = AppTheme.system
     @AppStorage("accent") private var accent = AccentChoice.indigo
     @State private var notificationStatus = UNAuthorizationStatus.notDetermined
+    @State private var confirmClearCache = false
 
     var body: some View {
         Form {
@@ -324,6 +326,20 @@ struct SettingsView: View {
                 Text("缓存文件不进入 iCloud 备份。离线状态会显示数据时间，网络恢复后可下拉刷新。")
             }
 
+            Section {
+                LabeledContent("离线缓存占用", value: cacheText)
+                Button(role: .destructive) {
+                    confirmClearCache = true
+                } label: {
+                    Label("清除离线缓存", systemImage: "trash")
+                }
+                .disabled(model.cacheBytes == 0)
+            } header: {
+                Text("存储")
+            } footer: {
+                Text("只删除设备目录与已查看固件的缓存，收藏、变化历史与已下载文件都会保留。")
+            }
+
             Section("恢复提示") {
                 Text("开放签名只代表 Apple 当前允许常规验证，并不保证每次恢复成功。操作前请备份数据，确认设备标识、Build 和工具兼容性。停止签名的版本无法通过常规 iTunes/Finder 恢复。")
                     .font(.footnote)
@@ -358,7 +374,23 @@ struct SettingsView: View {
             }
         }
         .navigationTitle("设置")
-        .task { notificationStatus = await NotificationService.shared.authorizationStatus() }
+        .task {
+            notificationStatus = await NotificationService.shared.authorizationStatus()
+            await model.refreshCacheUsage()
+        }
+        .confirmationDialog("清除离线缓存？", isPresented: $confirmClearCache, titleVisibility: .visible) {
+            Button("清除缓存", role: .destructive) {
+                Task { await model.clearCache() }
+            }
+            Button("取消", role: .cancel) {}
+        } message: {
+            Text("下次进入设备库或详情时会重新从服务器获取数据。")
+        }
+    }
+
+    private var cacheText: String {
+        guard model.cacheBytes > 0 else { return "无缓存" }
+        return ByteCountFormatter.string(fromByteCount: model.cacheBytes, countStyle: .file)
     }
 
     private var versionText: String {

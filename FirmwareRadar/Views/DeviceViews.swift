@@ -251,6 +251,23 @@ private struct DeviceRow: View {
             .accessibilityLabel(isWatched ? "取消监控" : "监控此设备")
         }
         .padding(.vertical, 2)
+        .contextMenu {
+            Button {
+                UIPasteboard.general.string = device.identifier
+                Haptics.success()
+            } label: {
+                Label("复制设备标识", systemImage: "doc.on.doc")
+            }
+            Button {
+                Haptics.tap()
+                withAnimation(.snappy) { model.toggleWatch(device) }
+            } label: {
+                Label(
+                    isWatched ? "取消监控" : "加入监控",
+                    systemImage: isWatched ? "star.slash" : "star"
+                )
+            }
+        }
     }
 }
 

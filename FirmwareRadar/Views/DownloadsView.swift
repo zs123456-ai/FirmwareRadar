@@ -17,6 +17,19 @@ struct DownloadsView: View {
         downloads.items.filter { $0.state == .completed }.count
     }
 
+    private static let speedFormatter: ByteCountFormatter = {
+        let formatter = ByteCountFormatter()
+        formatter.countStyle = .file
+        return formatter
+    }()
+
+    /// 所有进行中任务的速度之和，让用户知道整体下载占用。
+    private var totalSpeed: Double {
+        downloads.items
+            .filter { $0.state == .downloading }
+            .reduce(0) { $0 + (downloads.speed(for: $1.id) ?? 0) }
+    }
+
     var body: some View {
         NavigationStack {
             Group {
@@ -121,6 +134,13 @@ struct DownloadsView: View {
                 summaryMetric("\(activeCount)", title: "进行中", tint: .blue)
                 summaryMetric("\(resumableCount)", title: "待继续", tint: .orange)
                 summaryMetric("\(completedCount)", title: "已完成", tint: .green)
+            }
+
+            if totalSpeed > 1_024 {
+                Label("总速度 \(Self.speedFormatter.string(fromByteCount: Int64(totalSpeed))) / 秒", systemImage: "speedometer")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                    .monospacedDigit()
             }
 
             HStack(spacing: 10) {
