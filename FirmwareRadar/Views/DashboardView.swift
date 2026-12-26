@@ -97,6 +97,17 @@ struct DashboardView: View {
             .padding(22)
         }
         .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 26, style: .continuous)
+                .strokeBorder(
+                    LinearGradient(
+                        colors: [.white.opacity(0.55), .white.opacity(0.06), .white.opacity(0.22)],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    ),
+                    lineWidth: 1
+                )
+        }
         .shadow(color: .black.opacity(0.12), radius: 18, y: 8)
         .accessibilityElement(children: .combine)
     }

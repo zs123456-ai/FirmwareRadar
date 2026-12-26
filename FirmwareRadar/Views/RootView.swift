@@ -77,6 +77,8 @@ struct RootView: View {
                         .badge(badgeCount(for: section))
                 }
             }
+            .toolbarBackground(.visible, for: .tabBar)
+            .toolbarBackground(.ultraThinMaterial, for: .tabBar)
         }
     }
 

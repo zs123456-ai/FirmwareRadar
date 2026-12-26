@@ -140,20 +140,57 @@ enum Layout {
     static let pageSpacing: CGFloat = 20
 }
 
+/// 液态玻璃底层：材质模糊 + 顶部高光 + 渐变描边，兼容 iOS 17 起。
+struct GlassLayer: View {
+    var radius: CGFloat = Layout.cardRadius
+    var tint: Color? = nil
+
+    var body: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: radius, style: .continuous)
+                .fill(.ultraThinMaterial)
+
+            if let tint {
+                RoundedRectangle(cornerRadius: radius, style: .continuous)
+                    .fill(tint.opacity(0.16))
+            }
+
+            RoundedRectangle(cornerRadius: radius, style: .continuous)
+                .fill(
+                    LinearGradient(
+                        stops: [
+                            .init(color: .white.opacity(0.22), location: 0),
+                            .init(color: .white.opacity(0.05), location: 0.32),
+                            .init(color: .white.opacity(0), location: 0.6),
+                            .init(color: .black.opacity(0.05), location: 1)
+                        ],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
+                )
+
+            RoundedRectangle(cornerRadius: radius, style: .continuous)
+                .strokeBorder(
+                    LinearGradient(
+                        colors: [.white.opacity(0.55), .white.opacity(0.10), .white.opacity(0.25)],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    ),
+                    lineWidth: 1
+                )
+        }
+    }
+}
+
 struct CardSurface: ViewModifier {
     var padding: CGFloat = 16
 
     func body(content: Content) -> some View {
         content
             .padding(padding)
-            .background(
-                Color(.secondarySystemGroupedBackground),
-                in: RoundedRectangle(cornerRadius: Layout.cardRadius, style: .continuous)
-            )
-            .overlay {
-                RoundedRectangle(cornerRadius: Layout.cardRadius, style: .continuous)
-                    .strokeBorder(Color.primary.opacity(0.05), lineWidth: 1)
-            }
+            .background { GlassLayer() }
+            .clipShape(RoundedRectangle(cornerRadius: Layout.cardRadius, style: .continuous))
+            .shadow(color: .black.opacity(0.10), radius: 16, y: 6)
     }
 }
 
@@ -188,7 +225,11 @@ struct MetricTile: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(11)
-        .background(Color(.tertiarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: Layout.innerRadius, style: .continuous))
+        .background(Color.primary.opacity(0.045), in: RoundedRectangle(cornerRadius: Layout.innerRadius, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: Layout.innerRadius, style: .continuous)
+                .strokeBorder(Color.white.opacity(0.16), lineWidth: 0.8)
+        }
     }
 }
 
@@ -222,14 +263,35 @@ struct FilterChip: View {
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 8)
-            .background(
-                isSelected ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(Color(.secondarySystemGroupedBackground)),
-                in: Capsule()
-            )
-            .foregroundStyle(isSelected ? AnyShapeStyle(Color.white) : AnyShapeStyle(Color.primary))
-            .overlay {
-                Capsule().strokeBorder(Color.primary.opacity(isSelected ? 0 : 0.07), lineWidth: 1)
+            .background {
+                Capsule()
+                    .fill(
+                        isSelected
+                        ? AnyShapeStyle(LinearGradient(
+                            colors: [Color.accentColor, Color.accentColor.opacity(0.82)],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        ))
+                        : AnyShapeStyle(Material.ultraThinMaterial)
+                    )
             }
+            .overlay {
+                Capsule()
+                    .strokeBorder(
+                        LinearGradient(
+                            colors: [
+                                .white.opacity(isSelected ? 0.5 : 0.4),
+                                .white.opacity(0.08),
+                                .white.opacity(0.18)
+                            ],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        ),
+                        lineWidth: 1
+                    )
+            }
+            .shadow(color: .black.opacity(isSelected ? 0.12 : 0.05), radius: isSelected ? 8 : 4, y: 2)
+            .foregroundStyle(isSelected ? AnyShapeStyle(Color.white) : AnyShapeStyle(Color.primary))
         }
         .buttonStyle(.plain)
         .animation(.snappy(duration: 0.2), value: isSelected)
@@ -258,7 +320,8 @@ struct NoticeBanner: View {
             Spacer(minLength: 0)
         }
         .padding(14)
-        .background(tint.opacity(0.09), in: RoundedRectangle(cornerRadius: Layout.innerRadius, style: .continuous))
+        .background { GlassLayer(radius: Layout.innerRadius, tint: tint) }
+        .clipShape(RoundedRectangle(cornerRadius: Layout.innerRadius, style: .continuous))
     }
 }
 

@@ -536,7 +536,8 @@ struct DeviceDetailView: View {
                     SignedBadge(signed: true, compact: true)
                 }
                 .padding(12)
-                .background(.green.opacity(0.09), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .background { GlassLayer(radius: 12, tint: .green) }
+                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
             } else if detail != nil {
                 HStack(spacing: 8) {
                     Image(systemName: "xmark.seal")
@@ -547,7 +548,8 @@ struct DeviceDetailView: View {
                 }
                 .padding(12)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(Color(.tertiarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .background { GlassLayer(radius: 12) }
+                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
             }
 
             HStack(spacing: 14) {
