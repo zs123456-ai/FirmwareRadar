@@ -3,6 +3,19 @@ import SwiftUI
 struct DownloadsView: View {
     @EnvironmentObject private var downloads: DownloadManager
     @State private var shareURL: IdentifiableURL?
+    @State private var confirmDeleteAll = false
+
+    private var activeCount: Int {
+        downloads.items.filter { $0.state == .downloading }.count
+    }
+
+    private var resumableCount: Int {
+        downloads.items.filter { $0.state == .paused || $0.state == .failed }.count
+    }
+
+    private var completedCount: Int {
+        downloads.items.filter { $0.state == .completed }.count
+    }
 
     var body: some View {
         NavigationStack {
@@ -15,6 +28,12 @@ struct DownloadsView: View {
                     )
                 } else {
                     List {
+                        Section {
+                            summaryCard
+                        }
+                        .listRowInsets(EdgeInsets(top: 2, leading: 16, bottom: 10, trailing: 16))
+                        .listRowBackground(Color.clear)
+
                         Section {
                             ForEach(downloads.items) { item in
                                 DownloadRow(
@@ -35,8 +54,46 @@ struct DownloadsView: View {
             }
             .navigationTitle("下载中心")
             .toolbar {
-                if downloads.items.contains(where: { $0.state == .completed }) {
-                    Button("清除已下载") { downloads.clearCompleted() }
+                if !downloads.items.isEmpty {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Menu {
+                            Button {
+                                for item in downloads.items where item.state == .downloading {
+                                    downloads.pause(item)
+                                }
+                            } label: {
+                                Label("全部暂停", systemImage: "pause.circle")
+                            }
+                            .disabled(activeCount == 0)
+
+                            Button {
+                                for item in downloads.items where item.state == .paused || item.state == .failed {
+                                    downloads.resume(item)
+                                }
+                            } label: {
+                                Label("全部继续", systemImage: "play.circle")
+                            }
+                            .disabled(resumableCount == 0)
+
+                            Button {
+                                downloads.clearCompleted()
+                            } label: {
+                                Label("清除已完成", systemImage: "checkmark.circle.badge.xmark")
+                            }
+                            .disabled(completedCount == 0)
+
+                            Divider()
+
+                            Button(role: .destructive) {
+                                confirmDeleteAll = true
+                            } label: {
+                                Label("删除全部记录", systemImage: "trash")
+                            }
+                        } label: {
+                            Image(systemName: "ellipsis.circle")
+                        }
+                        .accessibilityLabel("批量操作")
+                    }
                 }
             }
             .firmwareSheet(item: $shareURL)
@@ -45,7 +102,68 @@ struct DownloadsView: View {
             } message: {
                 Text(downloads.errorMessage ?? "")
             }
+            .confirmationDialog("删除全部下载记录？", isPresented: $confirmDeleteAll, titleVisibility: .visible) {
+                Button("删除记录与本地文件", role: .destructive) {
+                    for item in downloads.items {
+                        downloads.remove(item)
+                    }
+                }
+                Button("取消", role: .cancel) {}
+            } message: {
+                Text("只会删除本机的下载记录与文件，不影响 Apple 服务器上的固件。")
+            }
         }
+    }
+
+    private var summaryCard: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: 10) {
+                summaryMetric("\(activeCount)", title: "进行中", tint: .blue)
+                summaryMetric("\(resumableCount)", title: "待继续", tint: .orange)
+                summaryMetric("\(completedCount)", title: "已完成", tint: .green)
+            }
+
+            HStack(spacing: 10) {
+                Button {
+                    for item in downloads.items where item.state == .downloading {
+                        downloads.pause(item)
+                    }
+                } label: {
+                    Label("全部暂停", systemImage: "pause.fill")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.bordered)
+                .disabled(activeCount == 0)
+
+                Button {
+                    for item in downloads.items where item.state == .paused || item.state == .failed {
+                        downloads.resume(item)
+                    }
+                } label: {
+                    Label("全部继续", systemImage: "play.fill")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.borderedProminent)
+                .disabled(resumableCount == 0)
+            }
+            .controlSize(.small)
+            .font(.caption)
+        }
+        .cardSurface()
+    }
+
+    private func summaryMetric(_ value: String, title: String, tint: Color) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(value)
+                .font(.title3.bold())
+                .monospacedDigit()
+                .foregroundStyle(tint)
+                .contentTransition(.numericText())
+            Text(title)
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private var alertPresented: Binding<Bool> {

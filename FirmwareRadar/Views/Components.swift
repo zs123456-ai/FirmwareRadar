@@ -1,4 +1,5 @@
 import SwiftUI
+import UserNotifications
 
 struct SignedBadge: View {
     let signed: Bool
@@ -258,5 +259,85 @@ struct NoticeBanner: View {
         }
         .padding(14)
         .background(tint.opacity(0.09), in: RoundedRectangle(cornerRadius: Layout.innerRadius, style: .continuous))
+    }
+}
+
+/// 通知权限引导卡片，未授权时出现，授权或稍后处理后自动隐藏。
+struct NotificationPromptCard: View {
+    @AppStorage("notifications.promptDismissed") private var dismissed = false
+    @State private var status = UNAuthorizationStatus.notDetermined
+    @Environment(\.openURL) private var openURL
+
+    private var isVisible: Bool {
+        !dismissed && (status == .notDetermined || status == .denied)
+    }
+
+    var body: some View {
+        if isVisible {
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(alignment: .top, spacing: 12) {
+                    Image(systemName: "bell.badge.fill")
+                        .font(.title3)
+                        .foregroundStyle(.white)
+                        .frame(width: 40, height: 40)
+                        .background(
+                            LinearGradient(colors: [.orange, .pink], startPoint: .topLeading, endPoint: .bottomTrailing),
+                            in: RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        )
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(status == .denied ? "通知权限已关闭" : "开启签名变化提醒")
+                            .font(.headline)
+                        Text(status == .denied
+                             ? "系统设置中关闭了通知，监控到签名变化时不会提醒你。"
+                             : "收藏设备签名状态变化时，用本地通知第一时间告诉你。")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    Spacer(minLength: 0)
+                    Button {
+                        withAnimation(.snappy) { dismissed = true }
+                    } label: {
+                        Image(systemName: "xmark")
+                            .font(.caption.weight(.bold))
+                            .foregroundStyle(.secondary)
+                            .padding(6)
+                            .background(.quaternary.opacity(0.5), in: Circle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("稍后再说")
+                }
+
+                HStack(spacing: 10) {
+                    Button {
+                        handlePrimaryAction()
+                    } label: {
+                        Label(status == .denied ? "前往设置" : "立即开启", systemImage: status == .denied ? "gearshape" : "bell.fill")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.borderedProminent)
+
+                    Button("稍后") {
+                        withAnimation(.snappy) { dismissed = true }
+                    }
+                    .buttonStyle(.bordered)
+                }
+                .controlSize(.small)
+                .font(.caption)
+            }
+            .cardSurface()
+            .task { status = await NotificationService.shared.authorizationStatus() }
+        }
+    }
+
+    private func handlePrimaryAction() {
+        if status == .denied {
+            if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+        } else {
+            Task {
+                _ = await NotificationService.shared.requestAuthorization()
+                status = await NotificationService.shared.authorizationStatus()
+            }
+        }
     }
 }

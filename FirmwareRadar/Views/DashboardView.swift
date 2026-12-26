@@ -13,6 +13,7 @@ struct DashboardView: View {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: Layout.pageSpacing) {
                     hero
+                    NotificationPromptCard()
                     if model.isOffline {
                         OfflineBanner(date: model.lastUpdated)
                     }

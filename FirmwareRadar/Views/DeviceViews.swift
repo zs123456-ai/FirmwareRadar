@@ -237,6 +237,8 @@ struct DeviceDetailView: View {
     @State private var filter = FirmwareFilter.signed
     @State private var versionSearch = ""
     @State private var expandedID: String?
+    @State private var expandedGroups: Set<String> = []
+    @State private var preparedGroups = false
 
     init(device: Device) {
         self.device = device
@@ -278,6 +280,67 @@ struct DeviceDetailView: View {
         allFirmwares.filter(\.signed).max {
             VersionNumber($0.displayVersion) < VersionNumber($1.displayVersion)
         }
+    }
+
+    private var groups: [FirmwareGroup] {
+        var order: [String] = []
+        var buckets: [String: [Firmware]] = [:]
+        for item in firmware {
+            let major = String(item.displayVersion.split(separator: ".").first ?? "其他")
+            if buckets[major] == nil {
+                order.append(major)
+                buckets[major] = []
+            }
+            buckets[major]?.append(item)
+        }
+        return order.map { major in
+            FirmwareGroup(
+                key: major,
+                title: kind == .ipsw ? "iOS \(major)" : "OTA \(major)",
+                items: buckets[major] ?? []
+            )
+        }
+    }
+
+    private func prepareGroupsIfNeeded() {
+        guard !preparedGroups, !groups.isEmpty else { return }
+        preparedGroups = true
+        var initial = Set(groups.prefix(1).map(\.key))
+        initial.formUnion(groups.filter { $0.signedCount > 0 }.map(\.key))
+        expandedGroups = initial
+    }
+
+    private func expansionBinding(_ key: String) -> Binding<Bool> {
+        Binding(
+            get: { !versionSearch.isEmpty || expandedGroups.contains(key) },
+            set: { isExpanded in
+                if isExpanded {
+                    expandedGroups.insert(key)
+                } else {
+                    expandedGroups.remove(key)
+                }
+            }
+        )
+    }
+
+    private func groupLabel(_ group: FirmwareGroup) -> some View {
+        HStack(spacing: 8) {
+            Text(group.title)
+                .font(.subheadline.weight(.semibold))
+            if group.signedCount > 0 {
+                Text("\(group.signedCount) 可签")
+                    .font(.caption2.weight(.bold))
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 2)
+                    .background(.green.opacity(0.14), in: Capsule())
+                    .foregroundStyle(.green)
+            }
+            Spacer(minLength: 6)
+            Text("\(group.items.count) 个")
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+        }
+        .padding(.vertical, 2)
     }
 
     var body: some View {
@@ -337,20 +400,34 @@ struct DeviceDetailView: View {
                         description: Text("下拉重试，或切换到其他固件类型。")
                     )
                 }
+            } else if firmware.isEmpty {
+                Section {
+                    ContentUnavailableView(
+                        "没有匹配的版本",
+                        systemImage: "magnifyingglass",
+                        description: Text("调整筛选条件，或清空搜索关键词。")
+                    )
+                }
             } else {
                 Section {
-                    ForEach(firmware) { item in
-                        FirmwareCard(
-                            device: device,
-                            kind: kind,
-                            firmware: item,
-                            isLatest: item.id == latestSigned?.id,
-                            isExpanded: expandedID == item.id,
-                            onToggle: { expandedID = expandedID == item.id ? nil : item.id }
-                        )
+                    ForEach(groups) { group in
+                        DisclosureGroup(isExpanded: expansionBinding(group.key)) {
+                            ForEach(group.items) { item in
+                                FirmwareCard(
+                                    device: device,
+                                    kind: kind,
+                                    firmware: item,
+                                    isLatest: item.id == latestSigned?.id,
+                                    isExpanded: expandedID == item.id,
+                                    onToggle: { expandedID = expandedID == item.id ? nil : item.id }
+                                )
+                            }
+                        } label: {
+                            groupLabel(group)
+                        }
                     }
                 } header: {
-                    Text("\(firmware.count) 个版本")
+                    Text("\(firmware.count) 个版本 · \(groups.count) 个大版本")
                 } footer: {
                     VStack(alignment: .leading, spacing: 8) {
                         if let date = model.detailDate(for: device, kind: kind) {
@@ -379,6 +456,18 @@ struct DeviceDetailView: View {
                 }
                 .accessibilityLabel(model.isWatched(device) ? "取消监控" : "监控此设备")
 
+                Menu {
+                    Button("展开全部") {
+                        withAnimation(.snappy) { expandedGroups = Set(groups.map(\.key)) }
+                    }
+                    Button("收起全部") {
+                        withAnimation(.snappy) { expandedGroups.removeAll() }
+                    }
+                } label: {
+                    Image(systemName: "rectangle.expand.vertical")
+                }
+                .accessibilityLabel("分组显示方式")
+
                 Button {
                     Task { await model.loadDevice(device, kind: kind, force: true) }
                 } label: {
@@ -391,7 +480,12 @@ struct DeviceDetailView: View {
                 .disabled(model.isLoading(device, kind: kind))
             }
         }
-        .task(id: kind) { await model.loadDevice(device, kind: kind) }
+        .task(id: kind) {
+            preparedGroups = false
+            await model.loadDevice(device, kind: kind)
+            prepareGroupsIfNeeded()
+        }
+        .onChange(of: firmware.count) { _, _ in prepareGroupsIfNeeded() }
         .refreshable { await model.loadDevice(device, kind: kind, force: true) }
     }
 
@@ -471,6 +565,15 @@ struct DeviceDetailView: View {
             .foregroundStyle(.secondary)
         }
     }
+}
+
+private struct FirmwareGroup: Identifiable {
+    let key: String
+    let title: String
+    let items: [Firmware]
+
+    var id: String { key }
+    var signedCount: Int { items.filter(\.signed).count }
 }
 
 private struct FirmwareCard: View {
