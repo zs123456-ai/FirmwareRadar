@@ -18,6 +18,24 @@ struct CompareView: View {
                     )
                 } else {
                     List {
+                        Section {
+                            HStack(alignment: .top, spacing: 12) {
+                                Image(systemName: summaryIcon)
+                                    .font(.title3)
+                                    .foregroundStyle(summaryTint)
+                                VStack(alignment: .leading, spacing: 3) {
+                                    Text(summaryTitle)
+                                        .font(.subheadline.weight(.semibold))
+                                    Text(summaryNote)
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                        .fixedSize(horizontal: false, vertical: true)
+                                }
+                                Spacer(minLength: 0)
+                            }
+                            .padding(.vertical, 4)
+                        }
+
                         Section("已选版本") {
                             ForEach(model.comparison) { item in
                                 HStack {
@@ -100,6 +118,36 @@ struct CompareView: View {
                 Text(exportError ?? "")
             }
         }
+    }
+
+    private var signedCount: Int {
+        model.comparison.filter(\.firmware.signed).count
+    }
+
+    private var summaryIcon: String {
+        if signedCount == model.comparison.count { return "checkmark.seal.fill" }
+        if signedCount == 0 { return "xmark.seal.fill" }
+        return "exclamationmark.triangle.fill"
+    }
+
+    private var summaryTint: Color {
+        if signedCount == model.comparison.count { return .green }
+        if signedCount == 0 { return .secondary }
+        return .orange
+    }
+
+    private var summaryTitle: String {
+        "\(model.comparison.count) 个版本中 \(signedCount) 个仍可签名"
+    }
+
+    private var summaryNote: String {
+        if signedCount == model.comparison.count {
+            return "所选版本当前均开放签名，可按常规方式恢复。"
+        }
+        if signedCount == 0 {
+            return "所选版本均已停止签名，只能作为资料参考。"
+        }
+        return "存在停止签名的版本，恢复前请确认目标 Build。"
     }
 
     @ViewBuilder

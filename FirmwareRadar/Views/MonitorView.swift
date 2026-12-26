@@ -213,7 +213,19 @@ struct SettingsView: View {
     var body: some View {
         Form {
             Section {
-                Toggle("自动签名监控", isOn: $model.monitoringEnabled)
+                Toggle(isOn: $model.monitoringEnabled) {
+                    Label {
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text("自动签名监控")
+                            Text("后台按建议间隔检查收藏设备")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                    } icon: {
+                        Image(systemName: "bell.badge.fill")
+                            .foregroundStyle(.orange)
+                    }
+                }
                 if model.monitoringEnabled {
                     Picker("建议检查间隔", selection: $model.refreshInterval) {
                         Text("30 分钟").tag(TimeInterval(1_800))
@@ -267,16 +279,37 @@ struct SettingsView: View {
                 Picker("强调色", selection: $accent) {
                     ForEach(AccentChoice.allCases) { item in Text(item.title).tag(item) }
                 }
-                HStack(spacing: 14) {
+                HStack(spacing: 16) {
                     ForEach(AccentChoice.allCases) { item in
-                        Circle()
-                            .fill(item.color)
-                            .frame(width: 28, height: 28)
-                            .overlay { if accent == item { Image(systemName: "checkmark").foregroundStyle(.white).font(.caption.bold()) } }
-                            .onTapGesture { accent = item }
-                            .accessibilityLabel(item.title)
+                        Button {
+                            withAnimation(.snappy(duration: 0.2)) { accent = item }
+                        } label: {
+                            VStack(spacing: 6) {
+                                ZStack {
+                                    Circle()
+                                        .fill(item.color)
+                                        .frame(width: 28, height: 28)
+                                    if accent == item {
+                                        Image(systemName: "checkmark")
+                                            .font(.caption.bold())
+                                            .foregroundStyle(.white)
+                                    }
+                                }
+                                .overlay {
+                                    Circle()
+                                        .strokeBorder(item.color.opacity(0.35), lineWidth: accent == item ? 2 : 0)
+                                        .padding(-4)
+                                }
+                                Text(item.title)
+                                    .font(.caption2)
+                                    .foregroundStyle(accent == item ? Color.primary : Color.secondary)
+                            }
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(item.title)
                     }
                 }
+                .padding(.vertical, 6)
             }
 
             Section {
@@ -297,16 +330,41 @@ struct SettingsView: View {
                     .foregroundStyle(.secondary)
             }
 
-            Section("关于") {
-                LabeledContent("应用", value: "固件雷达 Firmware Radar")
-                LabeledContent("版本", value: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0")
+            Section {
+                HStack(spacing: 14) {
+                    Image(systemName: "dot.radiowaves.left.and.right")
+                        .font(.title2.weight(.semibold))
+                        .foregroundStyle(.white)
+                        .frame(width: 54, height: 54)
+                        .background(
+                            LinearGradient(colors: [.indigo, .blue], startPoint: .topLeading, endPoint: .bottomTrailing),
+                            in: RoundedRectangle(cornerRadius: 15, style: .continuous)
+                        )
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("固件雷达").font(.headline)
+                        Text("Firmware Radar · \(versionText)")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                    Spacer(minLength: 0)
+                }
+                .padding(.vertical, 6)
+
                 Text("独立设计，不隶属于 Apple 或 IPSW.me。Apple、iPhone、iPad 等名称仅用于标识兼容设备。")
                     .font(.caption)
                     .foregroundStyle(.secondary)
+            } header: {
+                Text("关于")
             }
         }
         .navigationTitle("设置")
         .task { notificationStatus = await NotificationService.shared.authorizationStatus() }
+    }
+
+    private var versionText: String {
+        let short = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0"
+        let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "1"
+        return "版本 \(short) (\(build))"
     }
 
     private var notificationTitle: String {

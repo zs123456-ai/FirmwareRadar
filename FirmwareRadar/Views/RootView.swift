@@ -30,6 +30,7 @@ enum AppSection: String, CaseIterable, Identifiable, Hashable {
 
 struct RootView: View {
     @EnvironmentObject private var model: AppModel
+    @EnvironmentObject private var downloads: DownloadManager
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @State private var selectedTab = AppSection.dashboard
     @State private var selectedSidebar: AppSection? = .dashboard
@@ -51,11 +52,19 @@ struct RootView: View {
         if horizontalSizeClass == .regular {
             NavigationSplitView {
                 List(selection: $selectedSidebar) {
-                    ForEach(AppSection.allCases) { section in
-                        Label(section.title, systemImage: section.systemImage).tag(section)
+                    Section("固件") {
+                        ForEach([AppSection.dashboard, .devices, .compare]) { section in
+                            sidebarRow(section)
+                        }
+                    }
+                    Section("追踪") {
+                        ForEach([AppSection.downloads, .monitor]) { section in
+                            sidebarRow(section)
+                        }
                     }
                 }
                 .navigationTitle("固件雷达")
+                .navigationSplitViewColumnWidth(min: 220, ideal: 240)
             } detail: {
                 sectionView(selectedSidebar ?? .dashboard)
             }
@@ -65,8 +74,26 @@ struct RootView: View {
                     sectionView(section)
                         .tabItem { Label(section.title, systemImage: section.systemImage) }
                         .tag(section)
+                        .badge(badgeCount(for: section))
                 }
             }
+        }
+    }
+
+    private func sidebarRow(_ section: AppSection) -> some View {
+        Label(section.title, systemImage: section.systemImage)
+            .badge(badgeCount(for: section))
+            .tag(section)
+    }
+
+    private func badgeCount(for section: AppSection) -> Int {
+        switch section {
+        case .compare:
+            model.comparison.count
+        case .downloads:
+            downloads.items.filter { $0.state == .downloading || $0.state == .paused }.count
+        default:
+            0
         }
     }
 
