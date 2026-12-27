@@ -78,6 +78,31 @@ struct Firmware: Codable, Identifiable, Hashable, Sendable {
     }
 }
 
+/// 固件列表的派生数据：按版本降序、签名数量与最新开放签名。
+/// 只在固件数据变化时重建，避免展开卡片时反复排序。
+struct FirmwareIndex {
+    var sorted: [Firmware] = []
+    var signedCount = 0
+    var latestSigned: Firmware?
+
+    var closedCount: Int { max(sorted.count - signedCount, 0) }
+
+    static func build(_ items: [Firmware]?) -> FirmwareIndex {
+        // 先解析一次版本号再排序，避免比较器内反复构造 VersionNumber。
+        let sorted = (items ?? [])
+            .map { (item: $0, version: VersionNumber($0.displayVersion)) }
+            .sorted { $0.version > $1.version }
+            .map { $0.item }
+        var signedCount = 0
+        var latestSigned: Firmware?
+        for item in sorted where item.signed {
+            signedCount += 1
+            if latestSigned == nil { latestSigned = item }
+        }
+        return FirmwareIndex(sorted: sorted, signedCount: signedCount, latestSigned: latestSigned)
+    }
+}
+
 enum DeviceCategory: String, CaseIterable, Identifiable, Sendable {
     case all
     case iPhone

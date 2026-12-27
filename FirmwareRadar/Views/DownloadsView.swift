@@ -30,6 +30,13 @@ struct DownloadsView: View {
             .reduce(0) { $0 + (downloads.speed(for: $1.id) ?? 0) }
     }
 
+    /// 已完成文件占用的磁盘空间。
+    private var completedBytes: Int64 {
+        downloads.items
+            .filter { $0.state == .completed }
+            .reduce(0) { $0 + $1.downloadedBytes }
+    }
+
     var body: some View {
         NavigationStack {
             Group {
@@ -138,6 +145,13 @@ struct DownloadsView: View {
 
             if totalSpeed > 1_024 {
                 Label("总速度 \(Self.speedFormatter.string(fromByteCount: Int64(totalSpeed))) / 秒", systemImage: "speedometer")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                    .monospacedDigit()
+            }
+
+            if completedBytes > 0 {
+                Label("已下载占用 \(Self.speedFormatter.string(fromByteCount: completedBytes))", systemImage: "internaldrive")
                     .font(.caption2)
                     .foregroundStyle(.secondary)
                     .monospacedDigit()

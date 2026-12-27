@@ -9,6 +9,8 @@ final class AppModel: ObservableObject {
     @Published private(set) var details: [String: Device] = [:]
     @Published private(set) var detailDates: [String: Date] = [:]
     @Published private(set) var loadingDetails: Set<String> = []
+    /// 已构建的固件派生数据（排序、签名统计），数据更新时失效，避免展开卡片反复排序。
+    private var firmwareIndexes: [String: FirmwareIndex] = [:]
     @Published private(set) var watched: [WatchedDevice] = []
     @Published private(set) var events: [SigningEvent] = []
     @Published private(set) var comparison: [ComparedFirmware] = []
@@ -208,6 +210,21 @@ final class AppModel: ObservableObject {
         details[Self.detailKey(device.identifier, kind: kind)]
     }
 
+    /// 设备详情页使用的固件派生数据，首次访问时构建并缓存。
+    func firmwareIndex(for device: Device, kind: FirmwareKind) -> FirmwareIndex {
+        let key = Self.detailKey(device.identifier, kind: kind)
+        if let cached = firmwareIndexes[key] { return cached }
+        let index = FirmwareIndex.build(details[key]?.firmwares)
+        if firmwareIndexes.count >= 8 { firmwareIndexes.removeAll(keepingCapacity: true) }
+        firmwareIndexes[key] = index
+        return index
+    }
+
+    private func storeDetail(_ device: Device, key: String) {
+        details[key] = device
+        firmwareIndexes[key] = nil
+    }
+
     func detailDate(for device: Device, kind: FirmwareKind) -> Date? {
         detailDates[Self.detailKey(device.identifier, kind: kind)]
     }
@@ -223,7 +240,7 @@ final class AppModel: ObservableObject {
         if !force, let cached = await cache.device(device.identifier, kind: kind) {
             var cachedDevice = cached.value
             cachedDevice.sources = device.sources
-            details[key] = cachedDevice
+            storeDetail(cachedDevice, key: key)
             detailDates[key] = cached.storedAt
         }
 
@@ -234,7 +251,7 @@ final class AppModel: ObservableObject {
         do {
             var fresh = try await client.device(device.identifier, kind: kind)
             fresh.sources = device.sources
-            details[key] = fresh
+            storeDetail(fresh, key: key)
             detailDates[key] = .now
             isOffline = false
             await cache.saveDevice(fresh, kind: kind)
@@ -333,7 +350,7 @@ final class AppModel: ObservableObject {
                 continue
             }
             fresh.sources = sourcesByID[job.id] ?? fresh.sources
-            details[key] = fresh
+            storeDetail(fresh, key: key)
             detailDates[key] = .now
             await cache.saveDevice(fresh, kind: job.kind)
 

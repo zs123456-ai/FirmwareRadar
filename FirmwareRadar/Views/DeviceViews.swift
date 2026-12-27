@@ -295,6 +295,7 @@ struct DeviceDetailView: View {
     @State private var kind: FirmwareKind
     @State private var filter = FirmwareFilter.signed
     @State private var versionSearch = ""
+    @State private var debouncedVersionSearch = ""
     @State private var expandedID: String?
     @State private var expandedGroups: Set<String> = []
     @State private var preparedGroups = false
@@ -310,32 +311,8 @@ struct DeviceDetailView: View {
 
     private var detail: Device? { model.detail(for: device, kind: kind) }
 
-    /// 一次遍历完成的派生数据，避免在滚动与展开卡片时重复排序整个固件列表。
-    private struct FirmwareIndex {
-        var sorted: [Firmware] = []
-        var signedCount = 0
-        var latestSigned: Firmware?
-
-        var closedCount: Int { max(sorted.count - signedCount, 0) }
-    }
-
-    private func makeIndex(_ items: [Firmware]?) -> FirmwareIndex {
-        // 先解析一次版本号再排序，避免比较器内反复构造 VersionNumber。
-        let sorted = (items ?? [])
-            .map { (item: $0, version: VersionNumber($0.displayVersion)) }
-            .sorted { $0.version > $1.version }
-            .map(\.item)
-        var signedCount = 0
-        var latestSigned: Firmware?
-        for item in sorted where item.signed {
-            signedCount += 1
-            if latestSigned == nil { latestSigned = item }
-        }
-        return FirmwareIndex(sorted: sorted, signedCount: signedCount, latestSigned: latestSigned)
-    }
-
     private func visible(_ index: FirmwareIndex) -> [Firmware] {
-        let keyword = versionSearch
+        let keyword = debouncedVersionSearch
         if filter == .all && keyword.isEmpty { return index.sorted }
 
         return index.sorted.filter { item in
@@ -377,7 +354,7 @@ struct DeviceDetailView: View {
 
     private func prepareGroupsIfNeeded(_ index: FirmwareIndex? = nil) {
         guard !preparedGroups else { return }
-        let groups = makeGroups(visible(index ?? makeIndex(detail?.firmwares)))
+        let groups = makeGroups(visible(index ?? model.firmwareIndex(for: device, kind: kind)))
         guard !groups.isEmpty else { return }
         preparedGroups = true
         var initial = Set(groups.prefix(1).map(\.key))
@@ -387,7 +364,7 @@ struct DeviceDetailView: View {
 
     private func expansionBinding(_ key: String) -> Binding<Bool> {
         Binding(
-            get: { !versionSearch.isEmpty || expandedGroups.contains(key) },
+            get: { !debouncedVersionSearch.isEmpty || expandedGroups.contains(key) },
             set: { isExpanded in
                 if isExpanded {
                     expandedGroups.insert(key)
@@ -419,9 +396,10 @@ struct DeviceDetailView: View {
     }
 
     var body: some View {
-        let index = makeIndex(detail?.firmwares)
+        let index = model.firmwareIndex(for: device, kind: kind)
         let visibleFirmware = visible(index)
         let groupedFirmware = makeGroups(visibleFirmware)
+        let currentBuild = device.identifier == model.currentDeviceIdentifier ? model.currentBuildNumber : nil
 
         List {
             Section {
@@ -495,6 +473,7 @@ struct DeviceDetailView: View {
                                     kind: kind,
                                     firmware: item,
                                     isLatest: item.id == index.latestSigned?.id,
+                                    isCurrent: currentBuild.map { $0 == item.buildid } ?? false,
                                     isExpanded: expandedID == item.id,
                                     onToggle: { expandedID = expandedID == item.id ? nil : item.id }
                                 )
@@ -565,6 +544,14 @@ struct DeviceDetailView: View {
             prepareGroupsIfNeeded()
         }
         .onChange(of: index.sorted.count) { _, _ in prepareGroupsIfNeeded() }
+        .task(id: versionSearch) {
+            if versionSearch.isEmpty {
+                debouncedVersionSearch = ""
+                return
+            }
+            try? await Task.sleep(nanoseconds: 200_000_000)
+            if !Task.isCancelled { debouncedVersionSearch = versionSearch }
+        }
         .refreshable { await model.loadDevice(device, kind: kind, force: true) }
     }
 
@@ -664,6 +651,7 @@ private struct FirmwareCard: View {
     let kind: FirmwareKind
     let firmware: Firmware
     let isLatest: Bool
+    let isCurrent: Bool
     let isExpanded: Bool
     let onToggle: () -> Void
 
@@ -743,6 +731,14 @@ private struct FirmwareCard: View {
                                         .padding(.vertical, 3)
                                         .background(.green.opacity(0.14), in: Capsule())
                                         .foregroundStyle(.green)
+                                }
+                                if isCurrent {
+                                    Text("本机")
+                                        .font(.caption2.weight(.bold))
+                                        .padding(.horizontal, 6)
+                                        .padding(.vertical, 3)
+                                        .background(.blue.opacity(0.14), in: Capsule())
+                                        .foregroundStyle(.blue)
                                 }
                                 if let release = firmware.releaseLabel {
                                     Text(release)
