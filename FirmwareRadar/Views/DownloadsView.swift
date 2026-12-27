@@ -17,6 +17,11 @@ struct DownloadsView: View {
         downloads.items.filter { $0.state == .completed }.count
     }
 
+    /// 已完成且已知官方 SHA-256 的任务数量，用于批量校验。
+    private var verifiableCount: Int {
+        downloads.items.filter { $0.state == .completed && $0.expectedSHA256 != nil }.count
+    }
+
     private static let speedFormatter: ByteCountFormatter = {
         let formatter = ByteCountFormatter()
         formatter.countStyle = .file
@@ -65,6 +70,37 @@ struct DownloadsView: View {
                                 .swipeActions(edge: .trailing) {
                                     Button("删除", role: .destructive) { downloads.remove(item) }
                                 }
+                                .contextMenu {
+                                    if let sha = item.expectedSHA256 {
+                                        Button {
+                                            UIPasteboard.general.string = sha
+                                            Haptics.success()
+                                        } label: {
+                                            Label("复制官方 SHA-256", systemImage: "doc.on.doc")
+                                        }
+                                    }
+                                    Button {
+                                        UIPasteboard.general.string = item.url.absoluteString
+                                        Haptics.success()
+                                    } label: {
+                                        Label("复制下载地址", systemImage: "link")
+                                    }
+                                    if let url = item.localURL {
+                                        Button {
+                                            UIPasteboard.general.string = url.path
+                                            Haptics.success()
+                                        } label: {
+                                            Label("复制文件路径", systemImage: "folder")
+                                        }
+                                    }
+                                    if item.state == .completed, item.expectedSHA256 != nil {
+                                        Button {
+                                            downloads.verify(item)
+                                        } label: {
+                                            Label("重新校验文件", systemImage: "checkmark.shield")
+                                        }
+                                    }
+                                }
                             }
                         } footer: {
                             Text("支持后台下载、暂停与恢复。固件可能超过 10 GB，请确保电量和存储空间充足；SHA-256 校验会需要一些时间。")
@@ -101,6 +137,16 @@ struct DownloadsView: View {
                                 Label("清除已完成", systemImage: "checkmark.circle.badge.xmark")
                             }
                             .disabled(completedCount == 0)
+
+                            Button {
+                                for item in downloads.items
+                                where item.state == .completed && item.expectedSHA256 != nil {
+                                    downloads.verify(item)
+                                }
+                            } label: {
+                                Label("校验全部已完成", systemImage: "checkmark.shield")
+                            }
+                            .disabled(verifiableCount == 0 || !downloads.verifying.isEmpty)
 
                             Divider()
 

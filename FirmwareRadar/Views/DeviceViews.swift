@@ -31,8 +31,9 @@ struct DeviceLibraryView: View {
     @State private var search = ""
     @State private var debouncedSearch = ""
     @State private var category = DeviceCategory.all
-    @State private var sort = DeviceSort.name
-    @State private var watchedOnly = false
+    /// 排序方式与「我的监控」筛选跟随用户选择保存，下次进入无需重设。
+    @AppStorage("deviceLibrary.sort") private var sort = DeviceSort.name
+    @AppStorage("deviceLibrary.watchedOnly") private var watchedOnly = false
 
     private var categories: [DeviceCategory] {
         [.all] + DeviceCategory.allCases.dropFirst().filter { item in

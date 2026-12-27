@@ -1,10 +1,58 @@
 import SwiftUI
 import UserNotifications
 
+private enum EventFilter: String, CaseIterable, Identifiable {
+    case all
+    case opened
+    case closed
+    case newRelease
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .all: "全部"
+        case .opened: "重新开放"
+        case .closed: "停止签名"
+        case .newRelease: "新版本"
+        }
+    }
+
+    var systemImage: String? {
+        switch self {
+        case .all: nil
+        case .opened: "checkmark.seal.fill"
+        case .closed: "xmark.seal.fill"
+        case .newRelease: "sparkles"
+        }
+    }
+
+    /// 对应的变化类型，`all` 不过滤。
+    var eventKind: SigningEvent.Kind? {
+        switch self {
+        case .all: nil
+        case .opened: .opened
+        case .closed: .closed
+        case .newRelease: .newRelease
+        }
+    }
+}
+
 struct MonitorView: View {
     @EnvironmentObject private var model: AppModel
     @State private var shareURL: IdentifiableURL?
     @State private var exportError: String?
+    @State private var eventFilter = EventFilter.all
+
+    private var filteredEvents: [SigningEvent] {
+        guard let kind = eventFilter.eventKind else { return model.events }
+        return model.events.filter { $0.eventKind == kind }
+    }
+
+    private func count(for filter: EventFilter) -> Int {
+        guard let kind = filter.eventKind else { return model.events.count }
+        return model.events.reduce(0) { $0 + ($1.eventKind == kind ? 1 : 0) }
+    }
 
     var body: some View {
         NavigationStack {
@@ -79,12 +127,36 @@ struct MonitorView: View {
                 }
 
                 Section {
-                    ForEach(model.events) { event in
+                    if !model.events.isEmpty {
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 8) {
+                                ForEach(EventFilter.allCases) { item in
+                                    FilterChip(
+                                        title: item.title,
+                                        count: count(for: item),
+                                        systemImage: item.systemImage,
+                                        isSelected: eventFilter == item
+                                    ) {
+                                        withAnimation(.snappy) { eventFilter = item }
+                                    }
+                                }
+                            }
+                            .padding(.vertical, 2)
+                        }
+                        .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 6, trailing: 16))
+                        .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
+                    }
+
+                    ForEach(filteredEvents) { event in
                         SigningEventRow(event: event)
                             .padding(.vertical, 3)
                     }
                     if model.events.isEmpty {
                         Text("还没有签名变化记录。")
+                            .foregroundStyle(.secondary)
+                    } else if filteredEvents.isEmpty {
+                        Text("没有「\(eventFilter.title)」类型的变化记录。")
                             .foregroundStyle(.secondary)
                     }
                 } header: {
@@ -201,6 +273,20 @@ struct SigningEventRow: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding()
         .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .contextMenu {
+            Button {
+                UIPasteboard.general.string = event.build
+                Haptics.success()
+            } label: {
+                Label("复制 Build", systemImage: "doc.on.doc")
+            }
+            Button {
+                UIPasteboard.general.string = event.deviceID
+                Haptics.success()
+            } label: {
+                Label("复制设备标识", systemImage: "number")
+            }
+        }
     }
 }
 
