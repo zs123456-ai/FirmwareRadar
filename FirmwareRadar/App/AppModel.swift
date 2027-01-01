@@ -5,7 +5,15 @@ import UIKit
 
 @MainActor
 final class AppModel: ObservableObject {
-    @Published private(set) var devices: [Device] = []
+    /// 通知点击后待展示的设备详情，由 RootView 用弹层打开。
+    @Published var pendingDevice: Device?
+    /// 通知点击希望切换到的标签页。
+    @Published var requestedSection: AppSection?
+    /// 设备目录就绪后再解析通知里的设备标识，避免冷启动时丢事件。
+    private var pendingDeviceID: String?
+    @Published private(set) var devices: [Device] = [] {
+        didSet { resolvePendingDevice() }
+    }
     @Published private(set) var details: [String: Device] = [:]
     @Published private(set) var detailDates: [String: Date] = [:]
     @Published private(set) var loadingDetails: Set<String> = []
@@ -101,6 +109,42 @@ final class AppModel: ObservableObject {
                 }
             }
             .store(in: &cancellables)
+
+        NotificationCenter.default
+            .publisher(for: NotificationService.tapNotification)
+            .sink { note in
+                let payload = note.userInfo ?? [:]
+                Task { @MainActor [weak self] in
+                    self?.handleNotificationTap(payload)
+                }
+            }
+            .store(in: &cancellables)
+
+        // 冷启动点开通知时，广播可能早于这里的订阅，先取一次暂存的负载。
+        if let payload = NotificationService.shared.consumePendingPayload() {
+            handleNotificationTap(payload)
+        }
+    }
+
+    private func handleNotificationTap(_ payload: [AnyHashable: Any]) {
+        if let identifier = payload["deviceID"] as? String {
+            pendingDeviceID = identifier
+            requestedSection = .devices
+            resolvePendingDevice()
+            if pendingDevice == nil {
+                Task { await loadDevices() }
+            }
+        } else {
+            requestedSection = .monitor
+        }
+    }
+
+    /// 目录就绪后把待打开的标识解析成设备；离线且无缓存时保持等待。
+    private func resolvePendingDevice() {
+        guard let identifier = pendingDeviceID else { return }
+        guard let device = devices.first(where: { $0.identifier == identifier }) else { return }
+        pendingDeviceID = nil
+        pendingDevice = device
     }
 
     var currentDeviceIdentifier: String { hardware.modelIdentifier }

@@ -4,6 +4,17 @@ import UserNotifications
 final class NotificationService: NSObject, UNUserNotificationCenterDelegate {
     static let shared = NotificationService()
 
+    /// 通知被点击时通过 NotificationCenter 广播，AppModel 据此打开对应设备或监控页。
+    static let tapNotification = Notification.Name("FirmwareRadar.notificationTap")
+
+    /// 冷启动时 AppModel 可能还没开始监听，先暂存一次点击负载。
+    private var pendingPayload: [String: String]?
+
+    func consumePendingPayload() -> [String: String]? {
+        defer { pendingPayload = nil }
+        return pendingPayload
+    }
+
     private override init() {
         super.init()
     }
@@ -22,8 +33,10 @@ final class NotificationService: NSObject, UNUserNotificationCenterDelegate {
         content.title = events.count == 1 ? events[0].eventKind.title : "发现 \(events.count) 条固件动态"
         if events.count == 1, let event = events.first {
             content.body = "\(event.deviceName) · \(event.kind.title) \(event.version) (\(event.build))"
+            content.userInfo = ["deviceID": event.deviceID]
         } else {
             content.body = events.prefix(2).map { "\($0.deviceName) \($0.version)：\($0.eventKind.title)" }.joined(separator: "\n")
+            content.userInfo = ["section": "monitor"]
         }
         content.sound = .default
         content.threadIdentifier = "firmware-signing"
@@ -37,6 +50,25 @@ final class NotificationService: NSObject, UNUserNotificationCenterDelegate {
         withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void
     ) {
         completionHandler([.banner, .sound])
+    }
+
+    func userNotificationCenter(
+        _ center: UNUserNotificationCenter,
+        didReceive response: UNNotificationResponse,
+        withCompletionHandler completionHandler: @escaping () -> Void
+    ) {
+        let info = response.notification.request.content.userInfo
+        var payload: [String: String] = [:]
+        if let deviceID = info["deviceID"] as? String { payload["deviceID"] = deviceID }
+        if let section = info["section"] as? String { payload["section"] = section }
+
+        if !payload.isEmpty {
+            pendingPayload = payload
+            DispatchQueue.main.async {
+                NotificationCenter.default.post(name: Self.tapNotification, object: nil, userInfo: payload)
+            }
+        }
+        completionHandler()
     }
 }
 

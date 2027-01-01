@@ -216,6 +216,14 @@ private struct DeviceRow: View {
                         HStack(spacing: 6) {
                             Text(device.name)
                                 .font(.headline)
+                            if device.identifier == model.currentDeviceIdentifier {
+                                Text("本机")
+                                    .font(.caption2.weight(.bold))
+                                    .padding(.horizontal, 6)
+                                    .padding(.vertical, 2)
+                                    .background(Color.accentColor.opacity(0.14), in: Capsule())
+                                    .foregroundStyle(Color.accentColor)
+                            }
                             if isWatched {
                                 Image(systemName: "bell.badge.fill")
                                     .font(.caption2)

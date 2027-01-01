@@ -45,6 +45,22 @@ struct RootView: View {
             } message: {
                 Text(model.errorMessage ?? model.infoMessage ?? "")
             }
+            .sheet(item: $model.pendingDevice) { device in
+                NavigationStack {
+                    DeviceDetailView(device: device)
+                        .toolbar {
+                            ToolbarItem(placement: .cancellationAction) {
+                                Button("关闭") { model.pendingDevice = nil }
+                            }
+                        }
+                }
+            }
+            .onChange(of: model.requestedSection) { _, section in
+                guard let section else { return }
+                selectedTab = section
+                selectedSidebar = section
+                model.requestedSection = nil
+            }
     }
 
     @ViewBuilder

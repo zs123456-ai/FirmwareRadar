@@ -359,6 +359,13 @@ private struct DownloadRow: View {
                         Button { downloads.verify(item) } label: { Label("校验", systemImage: "checkmark.shield") }
                             .disabled(isVerifying)
                     }
+                    if result?.matches == false {
+                        Button(role: .destructive) {
+                            downloads.remove(item)
+                        } label: {
+                            Label("删除文件", systemImage: "trash")
+                        }
+                    }
                 }
             }
             .buttonStyle(.bordered)
