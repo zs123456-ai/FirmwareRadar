@@ -208,6 +208,7 @@ struct MonitorView: View {
 }
 
 private struct WatchedRow: View {
+    @EnvironmentObject private var model: AppModel
     let watched: WatchedDevice
 
     private var openCount: Int { watched.states.values.filter { $0 }.count }
@@ -238,6 +239,19 @@ private struct WatchedRow: View {
             }
         }
         .padding(.vertical, 2)
+        .contextMenu {
+            Button {
+                UIPasteboard.general.string = watched.id
+                Haptics.success()
+            } label: {
+                Label("复制设备标识", systemImage: "doc.on.doc")
+            }
+            Button(role: .destructive) {
+                model.removeWatched(id: watched.id)
+            } label: {
+                Label("取消监控", systemImage: "star.slash")
+            }
+        }
     }
 }
 

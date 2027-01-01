@@ -336,6 +336,13 @@ final class AppModel: ObservableObject {
         updateBackgroundSchedule()
     }
 
+    /// 从长按菜单直接取消单个收藏。
+    func removeWatched(id: String) {
+        watched.removeAll { $0.id == id }
+        persistWatched()
+        updateBackgroundSchedule()
+    }
+
     func clearHistory() {
         events = []
         persistEvents()

@@ -38,17 +38,14 @@ struct CompareView: View {
 
                         Section("已选版本") {
                             ForEach(model.comparison) { item in
-                                HStack {
-                                    Image(systemName: item.kind == .ipsw ? "shippingbox" : "arrow.triangle.2.circlepath")
-                                        .foregroundStyle(.tint)
-                                    VStack(alignment: .leading, spacing: 4) {
-                                        Text(item.deviceName).font(.headline)
-                                        Text("\(item.kind.title) \(item.firmware.displayVersion) · \(item.firmware.buildid)")
-                                            .font(.caption)
-                                            .foregroundStyle(.secondary)
+                                if let device = model.devices.first(where: { $0.identifier == item.deviceID }) {
+                                    NavigationLink {
+                                        DeviceDetailView(device: device)
+                                    } label: {
+                                        comparisonRow(item)
                                     }
-                                    Spacer()
-                                    SignedBadge(signed: item.firmware.signed)
+                                } else {
+                                    comparisonRow(item)
                                 }
                             }
                             .onDelete(perform: model.removeComparison)
@@ -106,6 +103,7 @@ struct CompareView: View {
                 }
             }
             .navigationTitle("固件对比")
+            .task { await model.bootstrap() }
             .toolbar {
                 if !model.comparison.isEmpty {
                     Button("清空") { model.clearComparison() }
@@ -117,6 +115,21 @@ struct CompareView: View {
             } message: {
                 Text(exportError ?? "")
             }
+        }
+    }
+
+    private func comparisonRow(_ item: ComparedFirmware) -> some View {
+        HStack {
+            Image(systemName: item.kind == .ipsw ? "shippingbox" : "arrow.triangle.2.circlepath")
+                .foregroundStyle(.tint)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(item.deviceName).font(.headline)
+                Text("\(item.kind.title) \(item.firmware.displayVersion) · \(item.firmware.buildid)")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            Spacer()
+            SignedBadge(signed: item.firmware.signed)
         }
     }
 

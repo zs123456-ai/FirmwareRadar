@@ -26,14 +26,40 @@ private enum DeviceSort: String, CaseIterable, Identifiable {
     }
 }
 
+/// 固件类型筛选：只保留提供对应目录（IPSW / OTA）的设备。
+private enum SourceFilter: String, CaseIterable, Identifiable {
+    case all
+    case ipsw
+    case ota
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .all: "全部类型"
+        case .ipsw: "仅 IPSW"
+        case .ota: "仅 OTA"
+        }
+    }
+
+    var kind: FirmwareKind? {
+        switch self {
+        case .all: nil
+        case .ipsw: .ipsw
+        case .ota: .ota
+        }
+    }
+}
+
 struct DeviceLibraryView: View {
     @EnvironmentObject private var model: AppModel
     @State private var search = ""
     @State private var debouncedSearch = ""
     @State private var category = DeviceCategory.all
-    /// 排序方式与「我的监控」筛选跟随用户选择保存，下次进入无需重设。
+    /// 排序方式、固件类型与「我的监控」筛选跟随用户选择保存，下次进入无需重设。
     @AppStorage("deviceLibrary.sort") private var sort = DeviceSort.name
     @AppStorage("deviceLibrary.watchedOnly") private var watchedOnly = false
+    @AppStorage("deviceLibrary.source") private var sourceFilter = SourceFilter.all
 
     private var categories: [DeviceCategory] {
         [.all] + DeviceCategory.allCases.dropFirst().filter { item in
@@ -44,8 +70,10 @@ struct DeviceLibraryView: View {
     private var filtered: [Device] {
         let watchedIDs = Set(model.watched.map(\.id))
         let keyword = debouncedSearch
+        let kind = sourceFilter.kind
         let base = model.devices.filter { device in
             (category == .all || device.category == category)
+            && (kind.map { device.availableSources.contains($0) } ?? true)
             && (!watchedOnly || watchedIDs.contains(device.identifier))
             && (keyword.isEmpty
                 || device.name.localizedCaseInsensitiveContains(keyword)
@@ -121,7 +149,15 @@ struct DeviceLibraryView: View {
                             .adaptiveProminentButton()
                         }
                     } else if results.isEmpty && !model.devices.isEmpty {
-                        ContentUnavailableView.search(text: debouncedSearch)
+                        if debouncedSearch.isEmpty {
+                            ContentUnavailableView(
+                                "没有符合筛选条件的设备",
+                                systemImage: "line.3.horizontal.decrease.circle",
+                                description: Text("调整固件类型、分类或监控筛选后再试。")
+                            )
+                        } else {
+                            ContentUnavailableView.search(text: debouncedSearch)
+                        }
                     }
                 }
             }
@@ -136,10 +172,16 @@ struct DeviceLibraryView: View {
                                 Label(item.title, systemImage: item.systemImage).tag(item)
                             }
                         }
+
+                        Picker("固件类型", selection: $sourceFilter) {
+                            ForEach(SourceFilter.allCases) { item in
+                                Text(item.title).tag(item)
+                            }
+                        }
                     } label: {
                         Image(systemName: "arrow.up.arrow.down.circle")
                     }
-                    .accessibilityLabel("排序方式")
+                    .accessibilityLabel("排序与筛选")
                 }
             }
             .task { await model.bootstrap() }
@@ -168,7 +210,8 @@ struct DeviceLibraryView: View {
         .transition(.opacity)
     }
 
-    private var filterBar: some View {        ScrollView(.horizontal, showsIndicators: false) {
+    private var filterBar: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
                 FilterChip(
                     title: "我的监控",
