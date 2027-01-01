@@ -148,7 +148,7 @@ struct DashboardView: View {
                 Label("更新目录", systemImage: "arrow.triangle.2.circlepath")
                     .frame(maxWidth: .infinity)
             }
-            .buttonStyle(.bordered)
+            .adaptiveBorderedButton()
             .disabled(model.isLoadingCatalog)
 
             Button {
@@ -166,7 +166,7 @@ struct DashboardView: View {
                         .frame(maxWidth: .infinity)
                 }
             }
-            .buttonStyle(.borderedProminent)
+            .adaptiveProminentButton()
             .disabled(model.watched.isEmpty || model.isMonitoring)
         }
         .controlSize(.large)
@@ -304,7 +304,7 @@ struct DashboardView: View {
                         Label(isWatched ? "已监控本机" : "监控本机", systemImage: isWatched ? "bell.badge.fill" : "bell.badge")
                             .frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(.borderedProminent)
+                    .adaptiveProminentButton()
                     .disabled(isWatched || model.currentDevice == nil)
 
                     if let device = model.currentDevice {

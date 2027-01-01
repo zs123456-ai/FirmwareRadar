@@ -118,7 +118,7 @@ struct DeviceLibraryView: View {
                                 Haptics.tap()
                                 Task { await model.loadDevices(force: true) }
                             }
-                            .buttonStyle(.borderedProminent)
+                            .adaptiveProminentButton()
                         }
                     } else if results.isEmpty && !model.devices.isEmpty {
                         ContentUnavailableView.search(text: debouncedSearch)
@@ -611,8 +611,7 @@ struct DeviceDetailView: View {
                     SignedBadge(signed: true, compact: true)
                 }
                 .padding(12)
-                .background { GlassLayer(radius: 12, tint: .green) }
-                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .innerGlass(radius: 12, tint: .green)
             } else if detail != nil {
                 HStack(spacing: 8) {
                     Image(systemName: "xmark.seal")
@@ -623,8 +622,7 @@ struct DeviceDetailView: View {
                 }
                 .padding(12)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background { GlassLayer(radius: 12) }
-                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .innerGlass(radius: 12)
             }
 
             HStack(spacing: 14) {

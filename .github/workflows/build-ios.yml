@@ -16,6 +16,18 @@ jobs:
       - name: 检出代码
         uses: actions/checkout@v4
 
+      - name: 选择支持液态玻璃的 Xcode
+        run: |
+          set -euo pipefail
+          CANDIDATE="$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1 || true)"
+          if [ -z "$CANDIDATE" ]; then
+            echo "::error::当前镜像缺少 Xcode 26，无法编译 Liquid Glass API"
+            exit 1
+          fi
+          echo "使用 $CANDIDATE"
+          sudo xcode-select -s "$CANDIDATE"
+          xcodebuild -version
+
       - name: 显示 Xcode 版本
         run: xcodebuild -version
 

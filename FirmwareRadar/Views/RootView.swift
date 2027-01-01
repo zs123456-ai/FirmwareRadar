@@ -85,16 +85,29 @@ struct RootView: View {
                 sectionView(selectedSidebar ?? .dashboard)
             }
         } else {
-            TabView(selection: $selectedTab) {
-                ForEach(AppSection.allCases) { section in
-                    sectionView(section)
-                        .tabItem { Label(section.title, systemImage: section.systemImage) }
-                        .tag(section)
-                        .badge(badgeCount(for: section))
-                }
-            }
-            .toolbarBackground(.visible, for: .tabBar)
-            .toolbarBackground(.ultraThinMaterial, for: .tabBar)
+            phoneTabs
+        }
+    }
+
+    /// 手机布局：iOS 26 交给系统渲染液态玻璃标签栏，旧系统保留半透明材质。
+    @ViewBuilder
+    private var phoneTabs: some View {
+        if #available(iOS 26.0, *) {
+            TabView(selection: $selectedTab) { tabItems }
+                .tabBarMinimizeBehavior(.onScrollDown)
+        } else {
+            TabView(selection: $selectedTab) { tabItems }
+                .toolbarBackground(.visible, for: .tabBar)
+                .toolbarBackground(.ultraThinMaterial, for: .tabBar)
+        }
+    }
+
+    private var tabItems: some View {
+        ForEach(AppSection.allCases) { section in
+            sectionView(section)
+                .tabItem { Label(section.title, systemImage: section.systemImage) }
+                .tag(section)
+                .badge(badgeCount(for: section))
         }
     }
 

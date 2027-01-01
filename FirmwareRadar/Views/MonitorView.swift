@@ -88,7 +88,7 @@ struct MonitorView: View {
                                 Label("立即检查", systemImage: "arrow.triangle.2.circlepath")
                                     .frame(maxWidth: .infinity)
                             }
-                            .buttonStyle(.borderedProminent)
+                            .adaptiveProminentButton()
                             .disabled(model.watched.isEmpty || model.isMonitoring)
 
                             NavigationLink {

@@ -212,7 +212,7 @@ struct DownloadsView: View {
                     Label("全部暂停", systemImage: "pause.fill")
                         .frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.bordered)
+                .adaptiveBorderedButton()
                 .disabled(activeCount == 0)
 
                 Button {
@@ -223,7 +223,7 @@ struct DownloadsView: View {
                     Label("全部继续", systemImage: "play.fill")
                         .frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.borderedProminent)
+                .adaptiveProminentButton()
                 .disabled(resumableCount == 0)
             }
             .controlSize(.small)

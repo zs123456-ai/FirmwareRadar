@@ -277,22 +277,80 @@ struct GlassLayer: View {
     }
 }
 
+/// 小面积玻璃面板：iOS 26 起使用系统液态玻璃，旧系统沿用自绘玻璃。
+struct InnerGlass: ViewModifier {
+    var radius: CGFloat = Layout.innerRadius
+    var tint: Color?
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if #available(iOS 26.0, *) {
+            content.glassEffect(
+                tint.map { Glass.regular.tint($0) } ?? .regular,
+                in: RoundedRectangle(cornerRadius: radius, style: .continuous)
+            )
+        } else {
+            content
+                .background { GlassLayer(radius: radius, tint: tint) }
+                .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
+        }
+    }
+}
+
 struct CardSurface: ViewModifier {
     var padding: CGFloat = 16
 
     func body(content: Content) -> some View {
-        content
-            .padding(padding)
-            .background { GlassLayer() }
-            .clipShape(RoundedRectangle(cornerRadius: Layout.cardRadius, style: .continuous))
-            .compositingGroup()
-            .shadow(color: .black.opacity(0.10), radius: 16, y: 6)
+        Group {
+            if #available(iOS 26.0, *) {
+                // iOS 26 起交由系统的液态玻璃渲染，跟随背景与环境光变化。
+                content
+                    .padding(padding)
+                    .glassEffect(
+                        .regular,
+                        in: RoundedRectangle(cornerRadius: Layout.cardRadius, style: .continuous)
+                    )
+                    .compositingGroup()
+                    .shadow(color: .black.opacity(0.08), radius: 12, y: 5)
+            } else {
+                content
+                    .padding(padding)
+                    .background { GlassLayer() }
+                    .clipShape(RoundedRectangle(cornerRadius: Layout.cardRadius, style: .continuous))
+                    .compositingGroup()
+                    .shadow(color: .black.opacity(0.10), radius: 16, y: 6)
+            }
+        }
     }
 }
 
 extension View {
     func cardSurface(padding: CGFloat = 16) -> some View {
         modifier(CardSurface(padding: padding))
+    }
+
+    func innerGlass(radius: CGFloat = Layout.innerRadius, tint: Color? = nil) -> some View {
+        modifier(InnerGlass(radius: radius, tint: tint))
+    }
+
+    /// 关键操作按钮：iOS 26 使用液态玻璃按钮，旧系统沿用实心描边样式。
+    @ViewBuilder
+    func adaptiveProminentButton() -> some View {
+        if #available(iOS 26.0, *) {
+            buttonStyle(.glassProminent)
+        } else {
+            buttonStyle(.borderedProminent)
+        }
+    }
+
+    /// 次要操作按钮：iOS 26 使用玻璃按钮，旧系统沿用描边样式。
+    @ViewBuilder
+    func adaptiveBorderedButton() -> some View {
+        if #available(iOS 26.0, *) {
+            buttonStyle(.glass)
+        } else {
+            buttonStyle(.bordered)
+        }
     }
 }
 
@@ -338,59 +396,85 @@ struct FilterChip: View {
     let action: () -> Void
 
     var body: some View {
+        if #available(iOS 26.0, *) {
+            Button {
+                Haptics.tap()
+                action()
+            } label: {
+                chipLabel
+                    .foregroundStyle(isSelected ? AnyShapeStyle(Color.white) : AnyShapeStyle(Color.primary))
+                    .glassEffect(
+                        isSelected
+                        ? Glass.regular.tint(Color.accentColor).interactive(true)
+                        : Glass.regular.interactive(true),
+                        in: Capsule()
+                    )
+            }
+            .buttonStyle(.plain)
+            .animation(.snappy(duration: 0.2), value: isSelected)
+        } else {
+            legacyBody
+        }
+    }
+
+    private var chipLabel: some View {
+        HStack(spacing: 5) {
+            if let systemImage {
+                Image(systemName: systemImage)
+                    .font(.caption2.weight(.semibold))
+            }
+            Text(title)
+                .font(.subheadline.weight(.medium))
+            if let count {
+                Text("\(count)")
+                    .font(.caption2.weight(.semibold))
+                    .padding(.horizontal, 5)
+                    .padding(.vertical, 1)
+                    .background(
+                        (isSelected ? Color.white.opacity(0.24) : Color.primary.opacity(0.06)),
+                        in: Capsule()
+                    )
+            }
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+    }
+
+    private var legacyBody: some View {
         Button {
             Haptics.tap()
             action()
         } label: {
-            HStack(spacing: 5) {
-                if let systemImage {
-                    Image(systemName: systemImage)
-                        .font(.caption2.weight(.semibold))
-                }
-                Text(title)
-                    .font(.subheadline.weight(.medium))
-                if let count {
-                    Text("\(count)")
-                        .font(.caption2.weight(.semibold))
-                        .padding(.horizontal, 5)
-                        .padding(.vertical, 1)
-                        .background(
-                            (isSelected ? Color.white.opacity(0.24) : Color.primary.opacity(0.06)),
-                            in: Capsule()
+            chipLabel
+                .background {
+                    Capsule()
+                        .fill(
+                            isSelected
+                            ? AnyShapeStyle(LinearGradient(
+                                colors: [Color.accentColor, Color.accentColor.opacity(0.82)],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            ))
+                            : AnyShapeStyle(Material.ultraThinMaterial)
                         )
                 }
-            }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 8)
-            .background {
-                Capsule()
-                    .fill(
-                        isSelected
-                        ? AnyShapeStyle(LinearGradient(
-                            colors: [Color.accentColor, Color.accentColor.opacity(0.82)],
-                            startPoint: .topLeading,
-                            endPoint: .bottomTrailing
-                        ))
-                        : AnyShapeStyle(Material.ultraThinMaterial)
-                    )
-            }
-            .overlay {
-                Capsule()
-                    .strokeBorder(
-                        LinearGradient(
-                            colors: [
-                                .white.opacity(isSelected ? 0.5 : 0.4),
-                                .white.opacity(0.08),
-                                .white.opacity(0.18)
-                            ],
-                            startPoint: .topLeading,
-                            endPoint: .bottomTrailing
-                        ),
-                        lineWidth: 1
-                    )
-            }
-            .shadow(color: .black.opacity(isSelected ? 0.12 : 0.05), radius: isSelected ? 8 : 4, y: 2)
-            .foregroundStyle(isSelected ? AnyShapeStyle(Color.white) : AnyShapeStyle(Color.primary))
+                .overlay {
+                    Capsule()
+                        .strokeBorder(
+                            LinearGradient(
+                                colors: [
+                                    .white.opacity(isSelected ? 0.5 : 0.4),
+                                    .white.opacity(0.08),
+                                    .white.opacity(0.18)
+                                ],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            ),
+                            lineWidth: 1
+                        )
+                }
+                .shadow(color: .black.opacity(isSelected ? 0.12 : 0.05), radius: isSelected ? 8 : 4, y: 2)
+                .foregroundStyle(isSelected ? AnyShapeStyle(Color.white) : AnyShapeStyle(Color.primary))
         }
         .buttonStyle(.plain)
         .animation(.snappy(duration: 0.2), value: isSelected)
@@ -405,6 +489,24 @@ struct NoticeBanner: View {
     var tint: Color = .accentColor
 
     var body: some View {
+        Group {
+            if #available(iOS 26.0, *) {
+                content
+                    .padding(14)
+                    .glassEffect(
+                        .regular.tint(tint),
+                        in: RoundedRectangle(cornerRadius: Layout.innerRadius, style: .continuous)
+                    )
+            } else {
+                content
+                    .padding(14)
+                    .background { GlassLayer(radius: Layout.innerRadius, tint: tint) }
+                    .clipShape(RoundedRectangle(cornerRadius: Layout.innerRadius, style: .continuous))
+            }
+        }
+    }
+
+    private var content: some View {
         HStack(alignment: .top, spacing: 12) {
             Image(systemName: systemImage)
                 .font(.title3)
@@ -418,9 +520,6 @@ struct NoticeBanner: View {
             }
             Spacer(minLength: 0)
         }
-        .padding(14)
-        .background { GlassLayer(radius: Layout.innerRadius, tint: tint) }
-        .clipShape(RoundedRectangle(cornerRadius: Layout.innerRadius, style: .continuous))
     }
 }
 
@@ -477,12 +576,12 @@ struct NotificationPromptCard: View {
                         Label(status == .denied ? "前往设置" : "立即开启", systemImage: status == .denied ? "gearshape" : "bell.fill")
                             .frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(.borderedProminent)
+                    .adaptiveProminentButton()
 
                     Button("稍后") {
                         withAnimation(.snappy) { dismissed = true }
                     }
-                    .buttonStyle(.bordered)
+                    .adaptiveBorderedButton()
                 }
                 .controlSize(.small)
                 .font(.caption)
